@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PinoutAI · Standalone BYOK v3.0</title>
+  <style>
+    :root {
+      --bg:#0b1120; --panel:#111c32; --card:#0d1629; --accent:#38bdf8; --ok:#22c55e;
+      --warn:#f59e0b; --err:#ef4444; --text:#f1f5f9; --muted:#94a3b8;
+      --border:rgba(148,163,184,0.22);
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg);
+      color:var(--text); display:flex; flex-direction:column; height:100vh; overflow:hidden;
+    }
+    header {
+      display:flex; align-items:center; justify-content:space-between; gap:6px;
+      padding:10px 12px; background:var(--panel); border-bottom:1px solid var(--border); flex-shrink:0;
+    }
+    header h1 { margin:0; font-size:0.95rem; color:var(--accent); white-space:nowrap; }
+    .hdr-btns { display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; }
+    .btn {
+      border:1px solid var(--border); background:#172542; color:var(--text); border-radius:9px;
+      padding:6px 9px; font-size:0.75rem; font-weight:700; cursor:pointer; white-space:nowrap;
+    }
+    .btn.primary { background:rgba(56,189,248,0.18); border-color:var(--accent); color:var(--accent); }
+    .btn.ok { background:rgba(34,197,94,0.16); border-color:var(--ok); color:#86efac; }
+    .btn.danger { background:rgba(239,68,68,0.16); border-color:var(--err); color:#fca5a5; }
+    .btn:disabled { opacity:0.45; cursor:not-allowed; }
+
+    #modeBanner {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      padding:5px 12px; font-size:0.72rem; font-weight:700; flex-shrink:0;
+      border-bottom:1px solid var(--border); background:rgba(245,158,11,0.13);
+      color:#fbbf24; border-bottom-color:rgba(245,158,11,0.35);
+    }
+    #modeBanner.banner-green { background:rgba(34,197,94,0.13); color:#86efac; border-bottom-color:rgba(34,197,94,0.35); }
+    #modeBanner.banner-muted { background:rgba(148,163,184,0.10); color:var(--muted); border-bottom-color:var(--border); }
+    #modeBanner .btn { padding:2px 8px; font-size:0.68rem; }
+
+    .drawer {
+      padding:10px 12px; background:rgba(15,24,44,0.96); border-bottom:1px solid var(--border);
+      display:none; flex-direction:column; gap:8px; max-height:58vh; overflow-y:auto; flex-shrink:0;
+    }
+    .drawer.open { display:flex; }
+    .section-title { font-size:0.7rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); font-weight:700; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .drawer input, .drawer select {
+      width:100%; padding:8px 9px; border-radius:8px; border:1px solid var(--border);
+      background:#081020; color:var(--text); font-size:0.8rem;
+    }
+    .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .pill-row { display:flex; gap:5px; flex-wrap:wrap; }
+    .pill {
+      padding:4px 8px; border-radius:999px; font-size:0.72rem; font-weight:700;
+      background:#162442; border:1px solid var(--border); color:#cbd5e1; cursor:pointer;
+    }
+    .pill.active { background:rgba(56,189,248,0.2); border-color:var(--accent); color:var(--accent); }
+
+    .hud {
+      padding:8px 12px; display:none; flex-direction:column; gap:6px;
+      background:rgba(13,22,41,0.92); border-bottom:1px solid var(--border); flex-shrink:0;
+    }
+    .hud-top { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.73rem; }
+    .hud-meta { color:#86efac; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .hud-tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+    .htile { background:#081020; border:1px solid var(--border); border-radius:9px; padding:6px 4px; text-align:center; }
+    .htile b { display:block; font-size:0.95rem; color:var(--accent); font-family:ui-monospace,monospace; }
+    .htile span { font-size:0.62rem; color:var(--muted); text-transform:uppercase; }
+    .hud-actions { display:flex; gap:5px; flex-wrap:wrap; }
+
+    #chat { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:9px; }
+    .msg { max-width:92%; padding:10px 12px; border-radius:12px; font-size:0.86rem; line-height:1.42; white-space:pre-wrap; word-break:break-word; }
+    .msg.user { align-self:flex-end; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.35); }
+    .msg.asst { align-self:flex-start; background:var(--panel); border:1px solid var(--border); }
+    .msg.tool { align-self:flex-start; background:rgba(15,23,42,0.75); border:1px dashed rgba(56,189,248,0.35); color:#93c5fd; font-size:0.74rem; padding:6px 10px; font-family:ui-monospace,monospace; }
+
+    form {
+      display:flex; gap:6px; padding:9px 10px; background:var(--panel);
+      border-top:1px solid var(--border); flex-shrink:0;
+    }
+    form input {
+      flex:1; padding:9px 11px; border-radius:10px; border:1px solid var(--border);
+      background:#081020; color:var(--text); font-size:0.9rem;
+    }
+
+    .modal-bg {
+      position:fixed; inset:0; background:rgba(2,6,17,0.76); display:none;
+      align-items:center; justify-content:center; padding:16px; z-index:40;
+    }
+    .modal-bg.open { display:flex; }
+    .modal {
+      width:100%; max-width:440px; max-height:82vh; overflow-y:auto;
+      background:#101a30; border:1px solid var(--border); border-radius:14px; padding:14px;
+      display:flex; flex-direction:column; gap:10px;
+    }
+    .modal h2 { margin:0; font-size:1rem; color:var(--accent); }
+    .dtc-item { background:#081020; border:1px solid var(--border); border-radius:9px; padding:8px 10px; font-size:0.8rem; }
+    .dtc-item b { color:var(--accent); font-family:ui-monospace,monospace; }
+  </style>
+  <link rel="stylesheet" href="car/car-standalone.css">
+  <link rel="stylesheet" href="car/car.css">
+</head>
+<body>
+  <header>
+    <h1>⚡ PinoutAI · BYOK</h1>
+    <div class="hdr-btns">
+      <button id="obdToggle" class="btn" type="button">🚗 OBD</button>
+      <button id="demoToggle" class="btn" type="button" title="Simulated Car">🧪 Demo</button>
+      <button id="dtcLibBtn" class="btn" type="button">📚 Codes</button>
+      <button id="carBtn" class="btn" type="button">🧰 Car</button>
+      <button id="newChatBtn" class="btn" type="button" title="Start a new chat">🆕</button>
+      <button id="setupToggle" class="btn primary" type="button">⚙️</button>
+    </div>
+  </header>
+
+  <div id="modeBanner">
+    <span id="modeBannerText">⚡ OFFLINE MODE — on-device voice · bundled OBD library</span>
+    <button id="modeBannerBtn" class="btn ok" type="button" style="display:none;">Go online</button>
+  </div>
+
+  <section id="setupDrawer" class="drawer">
+    <div class="section-title">Privacy &amp; security</div>
+    <div id="secList" style="margin-bottom:10px;"></div>
+    <div class="section-title">0. Setup checklist — what this app needs to work fully</div>
+    <div id="setupList" style="margin-bottom:10px;"></div>
+    <div class="section-title">1. Connect your AI — paste an API key, or scan your agent's QR code</div>
+    <div class="pill-row">
+      <button class="pill" data-preset="openai" type="button">OpenAI</button>
+      <button class="pill" data-preset="openrouter" type="button">OpenRouter</button>
+      <button class="pill" data-preset="gemini" type="button">Gemini</button>
+      <button class="pill" data-preset="groq" type="button">Groq</button>
+      <button class="pill" data-preset="ollama" type="button">Local Ollama</button>
+    </div>
+    <div class="grid2">
+      <input id="baseUrl" placeholder="Base URL (https://api.openai.com/v1)" style="grid-column:1/-1;" />
+      <input id="apiKey" type="password" placeholder="API Key (sk-...)" />
+      <div id="tokenUse" style="grid-column:1/-1;font-size:11px;opacity:.7;"></div>
+      <div id="keyWarn" style="grid-column:1/-1;display:none;font-size:12px;color:#fbbf24;border:1px solid #b45309;border-radius:8px;padding:6px 8px;background:rgba(180,83,9,.15);">⚠ This address starts with http://, so your API key and questions travel unencrypted. Anyone on the same Wi-Fi or network path could read them. It will still work. Use https:// or a private network (like Tailscale) if you can.</div>
+      <input id="modelId" placeholder="Model (gpt-4o-mini)" />
+    </div>
+
+    <div class="section-title">2. Voice Output</div>
+    <div class="row">
+      <select id="ttsMode" style="flex:1;">
+        <option value="native">Free Native Android Voice (Offline)</option>
+        <option value="openai">BYOK Cloud Voice (OpenAI /audio/speech)</option>
+        <option value="mute">Muted (Text Only)</option>
+      </select>
+      <button id="muteQuickBtn" class="btn" type="button">🔇 Stop Speech</button>
+    </div>
+
+    <div class="section-title">3. OBD-II adapter (Bluetooth, BLE or USB)</div>
+    <div class="row">
+      <button id="adapterBtn" class="btn ok" type="button">🔌 Find, pair or choose your adapter</button>
+    </div>
+
+    <div class="section-title">4. Optional: Connect Your Own Hermes / Custom Server</div>
+    <div class="row">
+      <input id="customServerUrl" placeholder="https://your-server.ts.net/voice/" style="flex:1;" />
+      <button id="connectServerBtn" class="btn primary" type="button">Connect</button>
+      <button id="modeSwitcherBtn" class="btn" type="button">⇄ Switcher</button>
+    </div>
+  </section>
+
+  <section id="obdHud" class="hud">
+    <div class="hud-top">
+      <div id="obdMeta" class="hud-meta">Connecting to OBD…</div>
+      <div id="obdHz" style="color:var(--muted);font-family:ui-monospace,monospace;">—</div>
+    </div>
+    <div id="obdTiles" class="hud-tiles"></div>
+    <div class="hud-actions">
+      <button id="dtcScanBtn" class="btn" type="button">🚨 Read DTCs</button>
+      <button id="clearDtcBtn" class="btn danger" type="button">🧹 Clear Codes</button>
+      <button id="shareReportBtn" class="btn ok" type="button">📤 Share Report</button>
+      <button id="shareCsvBtn" class="btn" type="button">📊 Drive Logs</button>
+    </div>
+  </section>
+
+  <main id="chat"></main>
+
+  <form id="f">
+    <button id="micBtn" class="btn primary" type="button" title="Speak">🎙️</button>
+    <input id="q" placeholder="Ask PinoutAI about your car, codes, or live data…" autocomplete="off" />
+    <button id="sendBtn" class="btn primary" type="submit">Send</button>
+  </form>
+
+  <div id="logModal" class="modal-bg">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>📊 Drive Logs (saved on this phone)</h2>
+        <button id="logModalClose" class="btn" type="button">✕</button>
+      </div>
+      <div style="font-size:12px;opacity:.8;margin:6px 0;">Every OBD session is saved automatically. Share a log as a file (JSONL = full detail, CSV = spreadsheet) to Claude, email, Drive, or Files.</div>
+      <div id="logList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <div id="dtcModal" class="modal-bg">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>📚 Offline Check Engine Code Library</h2>
+        <button id="dtcModalClose" class="btn" type="button">✕</button>
+      </div>
+      <div class="row">
+        <input id="dtcQuery" placeholder="Search code or keyword (e.g. P0128, thermostat, EVAP)…" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border);background:#081020;color:var(--text);" />
+        <button id="dtcSearchGo" class="btn primary" type="button">Search</button>
+      </div>
+      <div id="dtcResults" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <script>if (!window.PinoutNative && window.MauriceNative) window.PinoutNative = window.MauriceNative;</script>
+  <script src="car/agent-core.js"></script>
+  <script src="car/setup-check.js"></script>
+  <script src="car/security-panel.js"></script>
+  <script src="car/onboarding.js"></script>
+  <script src="car/report-reply.js"></script>
+  <script>renderSetupChecklist(document.getElementById("setupList")); renderSecurityPanel(document.getElementById("secList"));
+    PinoutOnboarding.run({
+      apiKey: () => { localStorage.setItem("byok_provider", "cloud"); document.getElementById("setupDrawer").classList.add("open"); document.getElementById("apiKey").focus(); },
+      homeAgent: () => { document.getElementById("setupDrawer").classList.add("open"); const s = document.getElementById("secList"); if (s) s.scrollIntoView(); if (window.PinoutNative && PinoutNative.scanPairingQr) PinoutNative.scanPairingQr(); },
+      demo: () => { const b = document.getElementById("demoToggle"); if (b) b.click(); },
+    });</script>
+  <script>
+    const PRESETS = {
+      openai:     { url: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+      openrouter: { url: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini" },
+      gemini:     { url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+      groq:       { url: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
+      ollama:     { url: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b" }
+    };
+
+    const baseUrlEl = document.getElementById("baseUrl");
+    const apiKeyEl = document.getElementById("apiKey");
+    const modelIdEl = document.getElementById("modelId");
+    const ttsModeEl = document.getElementById("ttsMode");
+    const customServerUrl = document.getElementById("customServerUrl");
+    const setupDrawer = document.getElementById("setupDrawer");
+    const chatEl = document.getElementById("chat");
+    const obdHud = document.getElementById("obdHud");
+    const obdMeta = document.getElementById("obdMeta");
+    const obdHz = document.getElementById("obdHz");
+    const obdTiles = document.getElementById("obdTiles");
+    const obdBtn = document.getElementById("obdToggle");
+    const demoBtn = document.getElementById("demoToggle");
+
+    // ---------- Mode banner (driven by native server-probe pushes) ----------
+    const modeBannerEl = document.getElementById("modeBanner");
+    const modeBannerText = document.getElementById("modeBannerText");
+    const modeBannerBtn = document.getElementById("modeBannerBtn");
+    function renderModeBanner(s) {
+      const reachable = (s && typeof s.reachable === "boolean") ? s.reachable : null;
+      const online = !!(s && s.mode === "online");
+      modeBannerEl.classList.remove("banner-green", "banner-muted");
+      if (reachable === true) {
+        modeBannerEl.classList.add("banner-green");
+        modeBannerText.textContent = "🟢 Home server reachable";
+        modeBannerBtn.style.display = "";
+      } else if (online) {
+        modeBannerEl.classList.add("banner-muted");
+        modeBannerText.textContent = "⚡ Standalone — server online";
+        modeBannerBtn.style.display = "";
+      } else {
+        modeBannerText.textContent = "⚡ OFFLINE MODE — on-device voice · bundled OBD library" + (reachable === null ? " · checking server…" : "");
+        modeBannerBtn.style.display = "none";
+      }
+    }
+    modeBannerBtn.addEventListener("click", () => {
+      try {
+        if (window.PinoutNative && typeof window.PinoutNative.goOnline === "function") window.PinoutNative.goOnline();
+      } catch (_) {}
+    });
+    window.__mvServerProbe = function (s) {
+      try { renderModeBanner(s && typeof s === "object" ? s : null); } catch (_) {}
+    };
+    (function () {
+      let s = null;
+      try { s = JSON.parse(window.PinoutNative.getServerState() || "null"); } catch (_) {}
+      renderModeBanner(s);
+    })();
+
+    let obdOn = false;
+    let demoOn = false;
+    let lastObd = null;
+    const driveLog = [];
+    const MAX_LOG = 600;
+
+    const SYSTEM_PROMPT = [
+      "You are PinoutAI, an expert automotive OBD-II, diagnostic, and engineering assistant running locally on the driver's phone.",
+      "You have direct tool access to the car's live OBD-II telemetry, DTC trouble codes, 18,677-code offline library, readiness monitors, freeze frame, and 28,000+ PinOut brand-specific UDS/Mode-22 definitions.",
+      "Always call the appropriate tool before guessing car values or trouble codes. Never invent sensor numbers.",
+      "Use inspect_vehicle for a full check, get_trend to see how readings change over time, decode_vin to identify the car, search_car_notes to recall earlier findings, web_search for service bulletins, known issues and specs, scan_modules for a read-only all-module fault scan (engine, transmission, ABS, body, cluster) and read_module_pids for live brand-specific values from one module. Only the tools can read the car; never claim a module was scanned unless scan_modules returned it. After you finish a diagnosis, call save_car_note with the findings so they can be recalled later.",
+      "Keep replies clear, concise, practical, and easy to listen to while driving."
+    ].join(" ");
+
+    const msgs = [{ role: "system", content: SYSTEM_PROMPT }];
+    // Instructions always go; history is cut only where a driver's question starts, so a tool call and its
+    // results are never separated (services reject that).
+    function recentMessages() {
+      const asked = msgs.map((m, i) => (m.role === "user" ? i : -1)).filter((i) => i > 0);
+      if (!asked.length) return msgs;
+      const from = asked.find((i) => msgs.length - i <= 18) ?? asked[asked.length - 1];
+      return [msgs[0], ...msgs.slice(from)];
+    }
+
+    baseUrlEl.value = localStorage.getItem("byok_url") || PRESETS.openai.url;
+    // API key lives in the Android Keystore (encrypted), not localStorage. Migrate any old plaintext key.
+    const SECURE = !!(window.PinoutNative && window.PinoutNative.secureGet);
+    (function () {
+      const legacy = localStorage.getItem("byok_key") || "";
+      if (SECURE) {
+        let k = window.PinoutNative.secureGet("byok_key") || "";
+        if (!k && legacy) { window.PinoutNative.secureSet("byok_key", legacy); k = legacy; }
+        if (legacy) localStorage.removeItem("byok_key");
+        apiKeyEl.value = k;
+      } else {
+        apiKeyEl.value = legacy;
+      }
+    })();
+    modelIdEl.value = localStorage.getItem("byok_model") || PRESETS.openai.model;
+    ttsModeEl.value = localStorage.getItem("byok_tts") || "native";
+    customServerUrl.value = localStorage.getItem("byok_custom_server") || "";
+
+    for (const [el, k] of [
+      [baseUrlEl, "byok_url"],
+      [apiKeyEl, "byok_key"],
+      [modelIdEl, "byok_model"],
+      [ttsModeEl, "byok_tts"],
+      [customServerUrl, "byok_custom_server"]
+    ]) {
+      el.addEventListener("change", () => {
+        if (k === "byok_key" && SECURE) window.PinoutNative.secureSet(k, el.value.trim());
+        else localStorage.setItem(k, el.value.trim());
+      });
+    }
+
+    function insecureUrl(u) { return /^http:\/\//i.test(u) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])([:\/]|$)/i.test(u); }
+    function showTokenUse() { const n = parseInt(localStorage.getItem("pai_tokens_total") || "0", 10) || 0; const e = document.getElementById("tokenUse"); if (e) e.textContent = n ? "Tokens used with your API key so far: " + n.toLocaleString() + " (your provider bills these; see its price list)." : ""; }
+    showTokenUse();
+    function refreshKeyWarn() { document.getElementById("keyWarn").style.display = (apiKeyEl.value.trim() && insecureUrl(baseUrlEl.value.trim())) ? "block" : "none"; }
+    baseUrlEl.addEventListener("input", refreshKeyWarn); apiKeyEl.addEventListener("input", refreshKeyWarn);
+    document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => setTimeout(refreshKeyWarn, 50)));
+    setTimeout(refreshKeyWarn, 300);
+    // Open setup drawer on first run if no API key configured yet
+    if (!apiKeyEl.value.trim()) {
+      setupDrawer.classList.add("open");
+    }
+
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        localStorage.setItem("byok_provider", "cloud");
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        baseUrlEl.value = p.url;
+        modelIdEl.value = p.model;
+        localStorage.setItem("byok_url", p.url);
+        localStorage.setItem("byok_model", p.model);
+        document.querySelectorAll("[data-preset]").forEach(x => x.classList.toggle("active", x === btn));
+      });
+    });
+
+    localStorage.removeItem("local_model");
+    if (["nano", "local"].includes(localStorage.getItem("byok_provider"))) localStorage.removeItem("byok_provider");
+
+    function obdBase() {
+      return window.PinoutNative ? window.PinoutNative.getObdBaseUrl() : "http://127.0.0.1:8766";
+    }
+
+    // Two engines can be running on the phone; car requests go to the one that is connected to the car.
+    async function carUrl() { return window.mvPickBridge ? await window.mvPickBridge() : obdBase(); }
+    // Trouble codes with their meanings, whichever engine read them.
+    async function readCodes(base) {
+      const d = await fetch(base + "/dtcs").then(r => r.json());
+      if (!d.details) {
+        d.details = {};
+        for (const code of [...(d.active || []), ...(d.pending || []), ...(d.permanent || [])].slice(0, 12)) {
+          try {
+            const found = await fetch(base + "/dtc-lookup?code=" + encodeURIComponent(code)).then(r => r.json());
+            if (found.entries && found.entries[0]) d.details[code] = found.entries[0].description;
+          } catch (_) {}
+        }
+      }
+      return d;
+    }
+
+    // The conversation is kept on the phone, so closing the app does not lose it.
+    const CHAT_KEY = "pai_chat_v1";
+    let greeting = true;                 // the welcome text is not part of the saved chat
+    function saveChat() {
+      const view = [...chatEl.querySelectorAll(".msg:not([data-greeting])")].slice(-80).map((d) => [d.className.replace("msg ", ""), d.textContent]);
+      // Cut history only where a question starts, so tool calls stay with their results.
+      const rest = msgs.slice(1);
+      const starts = rest.map((m, i) => (m.role === "user" ? i : -1)).filter((i) => i >= 0);
+      const from = starts.find((i) => rest.length - i <= 30);
+      const history = from === undefined ? [] : rest.slice(from);
+      try { localStorage.setItem(CHAT_KEY, JSON.stringify({ view, history })); }
+      catch (_) { try { localStorage.setItem(CHAT_KEY, JSON.stringify({ view: view.slice(-20), history: [] })); } catch (e) {} }
+    }
+    function restoreChat() {
+      let c = null;
+      try { c = JSON.parse(localStorage.getItem(CHAT_KEY) || "null"); } catch (_) {}
+      if (!c || !Array.isArray(c.view) || !c.view.length) return false;
+      for (const [cls, text] of c.view) add(cls, text);
+      msgs.push(...(c.history || []));
+      return true;
+    }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) saveChat(); });
+    document.getElementById("newChatBtn").addEventListener("click", () => {
+      if (!confirm("Start a new chat? This one will be erased from the phone.")) return;
+      localStorage.removeItem(CHAT_KEY);
+      msgs.splice(1);
+      chatEl.replaceChildren();
+    });
+
+    function add(cls, text) {
+      const d = document.createElement("div");
+      d.className = "msg " + cls;
+      d.textContent = text;
+      chatEl.appendChild(d);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return d;
+    }
+
+    const TTS_VOICE = "onyx";
+    async function speakReply(text) {
+      const mode = ttsModeEl.value;
+      if (!text || mode === "mute") return;
+      if (mode === "openai" && apiKeyEl.value.trim()) {
+        try {
+          const url = baseUrlEl.value.replace(/\/+$/, "") + "/audio/speech";
+          const r = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + apiKeyEl.value.trim()
+            },
+            body: JSON.stringify({ model: "tts-1", voice: TTS_VOICE, input: text.slice(0, 900) })
+          });
+          if (r.ok) {
+            const blob = await r.blob();
+            const audio = new Audio(URL.createObjectURL(blob));
+            audio.play().catch(() => {});
+            return;
+          }
+        } catch (_) {}
+      }
+      if (window.PinoutNative) window.PinoutNative.speakNative(text);
+    }
+
+    document.getElementById("setupToggle").addEventListener("click", () => {
+      setupDrawer.classList.toggle("open");
+    });
+    document.getElementById("muteQuickBtn").addEventListener("click", () => {
+      if (window.PinoutNative) window.PinoutNative.stopNativeSpeech();
+    });
+    document.getElementById("modeSwitcherBtn").addEventListener("click", () => {
+      if (window.PinoutNative) window.PinoutNative.openModeSwitcher();
+    });
+    document.getElementById("connectServerBtn").addEventListener("click", () => {
+      const u = customServerUrl.value.trim();
+      if (!u) { add("asst", "Enter your Hermes/PinoutAI server URL first."); return; }
+      localStorage.setItem("byok_custom_server", u);
+      if (window.PinoutNative) window.PinoutNative.loadServerUrl(u);
+    });
+
+    document.getElementById("adapterBtn").addEventListener("click", () => window.mvOpenCar && window.mvOpenCar("adapter"));
+    document.addEventListener("pai-adapter", () => {
+      obdOn = true; demoOn = false;
+      obdBtn.classList.add("primary"); demoBtn.classList.remove("ok");
+      obdHud.style.display = "flex";
+    });
+
+    document.getElementById("micBtn").addEventListener("click", () => {
+      if (window.PinoutNative) window.PinoutNative.startVoiceInput();
+    });
+    window.__pinoutVoiceResult = (spoken) => {
+      if (!spoken) return;
+      document.getElementById("q").value = spoken;
+      document.getElementById("f").dispatchEvent(new Event("submit"));
+    };
+
+    obdBtn.addEventListener("click", () => {
+      obdOn = !obdOn;
+      if (obdOn) { demoOn = false; demoBtn.classList.remove("ok"); }
+      if (window.PinoutNative) {
+        if (obdOn) window.PinoutNative.startObd();
+        else window.PinoutNative.stopObd();
+      }
+      obdBtn.classList.toggle("primary", obdOn);
+      obdHud.style.display = (obdOn || demoOn) ? "flex" : "none";
+    });
+
+    demoBtn.addEventListener("click", () => {
+      demoOn = !demoOn;
+      if (demoOn) {
+        obdOn = false; obdBtn.classList.remove("primary");
+        if (window.PinoutNative) window.PinoutNative.stopObd();
+        add("tool", "🧪 Demo Car Mode enabled (Simulated 2021 Ford F-150 · sample P0128 thermostat code). Try asking: 'Why is my check engine light on?'");
+      }
+      demoBtn.classList.toggle("ok", demoOn);
+      obdHud.style.display = (obdOn || demoOn) ? "flex" : "none";
+    });
+
+    function makeDemoSnapshot() {
+      const t = Date.now() / 1000;
+      const rpm = Math.round(1450 + Math.sin(t * 0.9) * 320);
+      const mph = Math.round(38 + Math.sin(t * 0.4) * 9);
+      const coolantF = +(164 + Math.sin(t * 0.2) * 3).toFixed(1);
+      const volts = +(14.2 + Math.sin(t * 1.3) * 0.1).toFixed(1);
+      const load = +(34 + Math.sin(t * 0.7) * 8).toFixed(1);
+      return {
+        connected: true,
+        adapter: "Demo ELM327 v2.3",
+        transport: "demo",
+        protocol: "ISO 15765-4 CAN (11-bit 500k)",
+        vehicle_label: "2021 Ford F-150 (Demo)",
+        vin: "1FTFW1E84MFA00001",
+        pids_per_sec: 14.5,
+        pids: {
+          rpm, speed_mph: mph, coolant_f: coolantF, voltage_v: volts,
+          load_pct: load, intake_f: 79.4, throttle_pct: 21.5,
+          stft_b1_pct: 1.6, ltft_b1_pct: 2.3
+        },
+        dtcs: ["P0128"],
+        pending_dtcs: []
+      };
+    }
+
+
+    // ---------- Persistent drive logging (native files on the phone) ----------
+    const NATIVE_LOG = !!(window.PinoutNative && window.PinoutNative.logAppend);
+    let logSession = "";
+    let logLastTs = 0;
+    let logBuf = [];
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function newSessionName() {
+      const d = new Date();
+      return `drive_${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+    }
+    function flushLog() {
+      if (!NATIVE_LOG || !logSession || !logBuf.length) return;
+      const text = logBuf.join("");
+      logBuf = [];
+      try { window.PinoutNative.logAppend(logSession, text); } catch (_) {}
+    }
+    function logSample(d, m) {
+      if (!NATIVE_LOG) return;
+      const now = Date.now();
+      if (!logSession || now - logLastTs > 10 * 60 * 1000) {
+        flushLog();
+        logSession = (demoOn ? "demo_" : "drive_") + newSessionName().slice(6);
+        logBuf.push(JSON.stringify({
+          type: "meta", started: new Date().toISOString(), app: "PinoutAI", demo: !!demoOn,
+          vehicle: d.vehicle_label || d.vehicle || "", vin: d.vin || "",
+          protocol: d.protocol || "", adapter: d.adapter || d.transport || ""
+        }) + "\n");
+      }
+      logLastTs = now;
+      logBuf.push(JSON.stringify({
+        type: "sample", ts: new Date(now).toISOString(), pids: m,
+        dtcs: d.dtcs || [], pending_dtcs: d.pending_dtcs || []
+      }) + "\n");
+      if (logBuf.length >= 8) flushLog();
+    }
+    setInterval(flushLog, 5000);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) flushLog(); });
+    window.addEventListener("pagehide", flushLog);
+
+    const logModal = document.getElementById("logModal");
+    const logListEl = document.getElementById("logList");
+    function fmtBytes(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
+    function renderLogList() {
+      let items = [];
+      try { items = JSON.parse(window.PinoutNative.logList() || "[]"); } catch (_) {}
+      if (!items.length) { logListEl.innerHTML = '<div style="opacity:.7;font-size:13px;">No drives logged yet. Connect the OBD adapter and drive; logs appear here.</div>'; return; }
+      logListEl.innerHTML = items.map(it => `
+        <div style="border:1px solid var(--border);border-radius:10px;padding:8px;">
+          <div style="font-size:13px;"><b>${it.name.startsWith("demo_") ? "DEMO " : ""}${it.name.replace(/^(drive|demo)_/, "").replace("_", " ")}</b> · ${fmtBytes(it.bytes)} · ${new Date(it.mtime).toLocaleString()}</div>
+          <div class="row" style="margin-top:6px;gap:6px;">
+            <button class="btn ok" data-share="${it.name}" data-fmt="jsonl" type="button">Share JSONL</button>
+            <button class="btn" data-share="${it.name}" data-fmt="csv" type="button">Share CSV</button>
+            <button class="btn danger" data-del="${it.name}" type="button">Delete</button>
+          </div>
+        </div>`).join("");
+      logListEl.querySelectorAll("[data-share]").forEach(b => b.onclick = () => window.PinoutNative.logShare(b.dataset.share, b.dataset.fmt));
+      logListEl.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (confirm("Delete this log?")) { window.PinoutNative.logDelete(b.dataset.del); renderLogList(); } });
+    }
+    document.getElementById("logModalClose").addEventListener("click", () => logModal.classList.remove("open"));
+
+    function renderHud(d) {
+      lastObd = d;
+      if (!d || !d.connected) {
+        obdMeta.textContent = d && (d.last_error || d.error) ? ("OBD: " + (d.last_error || d.error)) : "Connecting to OBD adapter…";
+        obdHz.textContent = "—";
+        return;
+      }
+      const m = d.pids || d.metrics || {};
+      const veh = d.vehicle_label || d.vehicle || d.protocol || d.adapter || "OBD Connected";
+      obdMeta.textContent = `🚗 ${veh}`;
+      const rate = d.pids_per_sec || d.poll_hz || d.hz;
+      obdHz.textContent = rate ? `${Number(rate).toFixed(1)} PID/s` : (d.transport || "live");
+      const volts = m.voltage_v != null ? m.voltage_v : m.battery_v;
+      const tiles = [
+        ["RPM", m.rpm != null ? Math.round(m.rpm) : "--"],
+        ["MPH", m.speed_mph != null ? Math.round(m.speed_mph) : "--"],
+        ["COOL°F", m.coolant_f != null ? Math.round(m.coolant_f) : "--"],
+        ["VOLTS", volts != null ? Number(volts).toFixed(1) : "--"]
+      ];
+      obdTiles.innerHTML = tiles.map(([k, v]) => `<div class="htile"><b>${v}</b><span>${k}</span></div>`).join("");
+      driveLog.push({
+        ts: new Date().toISOString(),
+        rpm: m.rpm ?? "", mph: m.speed_mph ?? "", coolant_f: m.coolant_f ?? "",
+        battery_v: volts ?? "", load_pct: m.load_pct ?? m.engine_load_pct ?? "", throttle_pct: m.throttle_pct ?? ""
+      });
+      if (driveLog.length > MAX_LOG) driveLog.shift();
+      logSample(d, m);
+    }
+
+    async function pollObd() {
+      if (demoOn) {
+        renderHud(makeDemoSnapshot());
+        return;
+      }
+      if (!obdOn) return;
+      try {
+        const d = await fetch((window.mvPickBridge ? await window.mvPickBridge() : obdBase()) + "/snapshot").then(r => r.json());
+        renderHud(d);
+      } catch (_) {}
+    }
+    setInterval(pollObd, 700);
+
+    // Offline DTC Library Modal
+    const dtcModal = document.getElementById("dtcModal");
+    const dtcQuery = document.getElementById("dtcQuery");
+    const dtcResults = document.getElementById("dtcResults");
+    document.getElementById("dtcLibBtn").addEventListener("click", () => {
+      dtcModal.classList.add("open");
+      dtcQuery.focus();
+    });
+    document.getElementById("dtcModalClose").addEventListener("click", () => dtcModal.classList.remove("open"));
+    async function runDtcSearch() {
+      const q = dtcQuery.value.trim();
+      if (!q) return;
+      dtcResults.innerHTML = '<div class="dtc-item">Searching offline 18,677-code library…</div>';
+      try {
+        const res = await fetch(obdBase() + "/dtc-search?q=" + encodeURIComponent(q)).then(r => r.json());
+        const rows = res.items || res.results || [];
+        if (!rows.length) {
+          dtcResults.innerHTML = '<div class="dtc-item">No matching trouble codes found.</div>';
+          return;
+        }
+        dtcResults.innerHTML = rows.map(r =>
+          `<div class="dtc-item"><b>${r.code}</b>${r.make ? ` <span style="color:var(--muted);">(${r.make})</span>` : ""} — ${r.description || "Unknown"}${r.possible_causes ? `<div style="color:var(--muted);font-size:0.72rem;margin-top:3px;">Possible causes: ${r.possible_causes}</div>` : ""}</div>`
+        ).join("");
+      } catch (e) {
+        dtcResults.innerHTML = `<div class="dtc-item">Search error: ${e.message}</div>`;
+      }
+    }
+    document.getElementById("dtcSearchGo").addEventListener("click", runDtcSearch);
+    dtcQuery.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runDtcSearch(); } });
+
+    // Read DTCs button
+    document.getElementById("dtcScanBtn").addEventListener("click", async () => {
+      if (demoOn) {
+        add("asst", "Demo Scan:\nActive DTCs: P0128\n• P0128: Coolant Thermostat (Coolant Temperature Below Thermostat Regulating Temperature)\nReadiness: 7 ready, 0 incomplete");
+        return;
+      }
+      try {
+        const car = await carUrl();
+        const [dtcs, rd] = await Promise.all([readCodes(car), fetch(car + "/readiness").then(r => r.json())]);
+        const det = dtcs.details || {};
+        const lines = [
+          `Active DTCs: ${(dtcs.active || []).join(", ") || "None"}`,
+          `Pending DTCs: ${(dtcs.pending || []).join(", ") || "None"}`,
+          ...Object.entries(det).map(([k, v]) => `• ${k}: ${v}`)
+        ];
+        if (rd.supported) lines.push(`Readiness: ${(rd.ready || []).length} ready, ${(rd.incomplete || []).length} incomplete`);
+        add("asst", lines.join("\n"));
+      } catch (e) {
+        add("asst", "OBD DTC scan failed: " + e.message);
+      }
+    });
+
+    // Driver-Only Clear Codes (Mode 04) with Double Confirmation + Pre-Clear Snapshot
+    document.getElementById("clearDtcBtn").addEventListener("click", async () => {
+      if (demoOn) { add("asst", "Demo Mode: Clear Codes simulated (not sent to a real vehicle)."); return; }
+      if (localStorage.getItem("mv_advanced") !== "1") { add("asst", "Clearing codes is an advanced command and is off. Turn it on in the Privacy & security section above (Advanced car commands)."); return; }
+      const ok1 = confirm("⚠️ Clear Check Engine Codes (OBD Mode 04)?\n\nPinoutAI will save a pre-clear snapshot of active codes and freeze-frame first. Clearing resets emission readiness monitors.");
+      if (!ok1) return;
+      const typed = prompt("Type CLEAR to confirm resetting DTCs on your vehicle:");
+      if (!typed || typed.trim().toUpperCase() !== "CLEAR") {
+        add("tool", "Clear DTCs cancelled.");
+        return;
+      }
+      try {
+        const car = await carUrl();
+        const res = await fetch(car + "/clear-dtcs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirm: window.mvClearWord || "YES", token: window.mvClearToken || undefined })
+        }).then(r => r.json());
+        if (res.ok) {
+          const pre = res.pre_clear_snapshot?.dtcs || {};
+          add("asst", `✅ DTCs cleared (Mode 04).\nPre-clear snapshot saved:\nActive: ${(pre.active || []).join(", ") || "None"}\nPending: ${(pre.pending || []).join(", ") || "None"}`);
+        } else {
+          add("asst", "Clear failed: " + (res.error || JSON.stringify(res)));
+        }
+      } catch (e) {
+        add("asst", "Clear DTCs error: " + e.message);
+      }
+    });
+
+    // Local Shareable Mechanic Report & Drive CSV
+    document.getElementById("shareReportBtn").addEventListener("click", async () => {
+      const snap = lastObd || (demoOn ? makeDemoSnapshot() : null);
+      let dtcTxt = "Not scanned";
+      if (demoOn) {
+        dtcTxt = "Active: P0128 (Coolant Thermostat Below Regulating Temp)";
+      } else {
+        try {
+          const d = await fetch((await carUrl()) + "/dtcs").then(r => r.json());
+          dtcTxt = `Active: ${(d.active || []).join(", ") || "None"} | Pending: ${(d.pending || []).join(", ") || "None"}`;
+        } catch (_) {}
+      }
+      const lines = [
+        "=== PinoutAI Vehicle Diagnostic Report ===",
+        `Timestamp: ${new Date().toLocaleString()}`,
+        `Vehicle: ${snap?.vehicle_label || snap?.vehicle || "Unknown"}`,
+        `VIN: ${snap?.vin || "N/A"}`,
+        `Protocol: ${snap?.protocol || "N/A"}`,
+        `Trouble Codes: ${dtcTxt}`,
+        "Live Telemetry:",
+        ...Object.entries(snap?.pids || snap?.metrics || {}).map(([k, v]) => `  - ${k}: ${v}`),
+        "",
+        "Generated locally by PinoutAI Standalone"
+      ].join("\n");
+      if (window.PinoutNative && window.PinoutNative.shareText) {
+        window.PinoutNative.shareText("PinoutAI Diagnostic Report", lines);
+      } else {
+        add("asst", lines);
+      }
+    });
+
+    document.getElementById("shareCsvBtn").addEventListener("click", () => {
+      if (NATIVE_LOG) { flushLog(); renderLogList(); logModal.classList.add("open"); return; }
+      if (!driveLog.length) { add("asst", "No drive telemetry logged yet. Turn on OBD or Demo mode first."); return; }
+      const hdr = "timestamp,rpm,speed_mph,coolant_f,battery_v,engine_load_pct,throttle_pct";
+      const rows = driveLog.map(r => `${r.ts},${r.rpm},${r.mph},${r.coolant_f},${r.battery_v},${r.load_pct},${r.throttle_pct}`);
+      const csv = [hdr, ...rows].join("\n");
+      if (window.PinoutNative && window.PinoutNative.shareText) window.PinoutNative.shareText("PinoutAI Drive Log CSV", csv);
+      else add("asst", csv.slice(0, 1200));
+    });
+
+    // On-Device BYOK OpenAI-Compatible Tool-Calling Engine
+    const LOCAL_TOOLS = [
+      {
+        type: "function",
+        function: {
+          name: "get_live_obd",
+          description: "Read live OBD-II telemetry snapshot, VIN, vehicle info, protocol, and current sensor metrics.",
+          parameters: { type: "object", properties: {} }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "read_dtcs",
+          description: "Scan active and pending OBD-II diagnostic trouble codes with offline definitions.",
+          parameters: { type: "object", properties: {} }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "lookup_dtc_library",
+          description: "Search the built-in offline 18,677-code OBD-II DTC library by code (e.g. P0128) or symptom keyword.",
+          parameters: {
+            type: "object",
+            properties: { query: { type: "string" } },
+            required: ["query"]
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "read_readiness",
+          description: "Check Mode 01 PID 01 emissions readiness monitors and MIL status.",
+          parameters: { type: "object", properties: {} }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "read_freeze_frame",
+          description: "Read Mode 02 freeze-frame telemetry captured when a DTC triggered.",
+          parameters: { type: "object", properties: {} }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "search_brand_signals",
+          description: "Search the bundled 28,000+ PinOut manufacturer-specific UDS/Mode-22 PID library by make/brand and signal keyword (e.g. 'AC pressure', 'trans temp', 'misfire').",
+          parameters: {
+            type: "object",
+            properties: {
+              vehicle: { type: "string", description: "Vehicle make or model, e.g. Ford, Lincoln, BMW, Toyota" },
+              query: { type: "string", description: "Signal keyword" },
+              kind: { type: "string", enum: ["obd", "can"], description: "obd (default) = readable UDS/Mode-22 PIDs; can = passive CAN broadcast frame definitions (frame id + bit layout, reference only)" }
+            },
+            required: ["query"]
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "query_uds_pid",
+          description: "Send a read-only OBD/UDS command (e.g. 221E1C) with optional CAN header and formula evaluation via the local OBD bridge.",
+          parameters: {
+            type: "object",
+            properties: {
+              cmd: { type: "string", description: "Hex OBD/UDS command, e.g. 221E1C" },
+              header: { type: "string", description: "Optional CAN header, e.g. 7E0" },
+              formula: { type: "string", description: "Optional PinOut formula expression" },
+              unit: { type: "string" }
+            },
+            required: ["cmd"]
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "decode_vin",
+          description: "Decode a 17-character VIN into year/make/model/engine (NHTSA, offline fallback) and list which PinOut vehicle signal sets match it. Omit vin to use the connected car's VIN.",
+          parameters: { type: "object", properties: { vin: { type: "string" } } }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "get_trend",
+          description: "Trend of the live readings over the last N minutes from the phone's recorded history: first/last/min/max/average and slope per sensor, plus downsampled points for chosen sensors. Use it to spot drift, intermittent faults, and warm-up behaviour.",
+          parameters: {
+            type: "object",
+            properties: {
+              minutes: { type: "number", description: "Look-back window, default 5, max 120" },
+              pids: { type: "array", items: { type: "string" }, description: "Optional sensor names to include points for, e.g. rpm, coolant_f, stft_b1_pct" }
+            }
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "inspect_vehicle",
+          description: "Full health inspection in one call: live data, active and pending codes with definitions, readiness monitors, freeze frame, VIN decode, 5-minute trend and any saved notes for this car. Use for 'check my car' / pre-purchase style requests.",
+          parameters: { type: "object", properties: {} }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "web_search",
+          description: "Search the web (technical service bulletins, forums, known issues, part numbers, torque specs). Returns title, url and snippet for the top results.",
+          parameters: { type: "object", properties: { query: { type: "string" }, count: { type: "number", description: "1-8, default 5" } }, required: ["query"] }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "scan_modules",
+          description: "Deep scan: read-only probe of the car's control modules (engine, transmission, ABS, body, cluster, etc.) for stored fault codes and identification, like a dealer-style all-module scan. Uses the car's VIN to pick the right module addresses. Takes up to a minute. Never clears or changes anything.",
+          parameters: { type: "object", properties: { vehicle: { type: "string", description: "Optional signal-set name such as Ford-F-150; default is auto from the VIN" } } }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "read_module_pids",
+          description: "Read live brand-specific values from ONE module (e.g. hdr 7E0 rax 7E8 for the engine computer, 760/768 ABS, 726/72E body) using the bundled PinOut definitions. Use after scan_modules or when asked about a specific system (tire pressures, transmission temp, fuel trims, etc.). Read-only.",
+          parameters: {
+            type: "object",
+            properties: {
+              hdr: { type: "string", description: "Request CAN id, e.g. 7E0, or 18DA10F1 on 29-bit cars" },
+              rax: { type: "string", description: "Response CAN id, e.g. 7E8" },
+              vehicle: { type: "string", description: "Signal-set name, e.g. Ford-F-150" },
+              query: { type: "string", description: "Optional keyword filter, e.g. 'temp' or 'tire'" },
+              limit: { type: "number", description: "Max signals to read, default 15, max 30" }
+            },
+            required: ["hdr", "rax"]
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "save_car_note",
+          description: "Save a durable note about this car on the phone (findings, repairs, readings, what was ruled out). Do this after finishing a diagnosis so it can be recalled later.",
+          parameters: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              content: { type: "string" },
+              category: { type: "string", description: "diagnostic, repair, maintenance, or general" }
+            },
+            required: ["title", "content"]
+          }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "search_car_notes",
+          description: "Search the notes previously saved on this phone (all cars, or filter by vehicle text).",
+          parameters: {
+            type: "object",
+            properties: { query: { type: "string" }, vehicle: { type: "string" } },
+            required: ["query"]
+          }
+        }
+      }
+    ];
+
+    LOCAL_TOOLS.push(...PinoutAgent.openaiTools());
+
+    // ---------- On-phone helpers for the extended tools ----------
+    const MAKE_ALIASES = {
+      chevrolet: ["chevrolet","chevy","gm"], gmc: ["gmc","chevrolet","gm"], cadillac: ["cadillac","gm"], buick: ["buick","gm"],
+      ford: ["ford","lincoln"], lincoln: ["lincoln","ford"], ram: ["ram","dodge","chrysler","jeep"], dodge: ["dodge","chrysler","ram","jeep"],
+      chrysler: ["chrysler","dodge","jeep"], jeep: ["jeep","dodge","chrysler"], lexus: ["lexus","toyota"], acura: ["acura","honda"],
+      infiniti: ["infiniti","nissan"], genesis: ["genesis","hyundai","kia"], kia: ["kia","hyundai"], hyundai: ["hyundai","kia"],
+      volkswagen: ["volkswagen","vw","audi"], audi: ["audi","volkswagen"], mini: ["mini","bmw"]
+    };
+    function matchSignalsets(vehicles, make, model) {
+      const mk = (make || "").trim().toLowerCase(), md = (model || "").trim().toLowerCase();
+      if (!mk) return [];
+      const mdTokens = (md.match(/[a-z0-9]+/g) || []).filter(t => t.length > 1);
+      if (mk === "bmw") {
+        const m = md.replace(/ /g, "").match(/^([1-8])\d{2}[a-z]*$/);
+        if (m) mdTokens.push(m[1] + "-series"); else if (md.startsWith("m") && /\d/.test(md[1] || "")) mdTokens.push(md[1] + "-series");
+      }
+      if (mk === "ford" && /\bf[- ]?(250|350|450|550)\b/.test(md)) mdTokens.push("f-150");
+      if ((mk === "chevrolet" || mk === "gmc") && /\b(2500|3500)\b/.test(md)) mdTokens.push("1500");
+      const aliases = MAKE_ALIASES[mk] || [mk];
+      const exact = [], base = [], makeOnly = [], family = [];
+      for (const v of vehicles) {
+        const vl = v.toLowerCase();
+        if (vl === mk) base.push(v);
+        else if (vl.includes(mk)) { (mdTokens.length && mdTokens.some(t => vl.includes(t)) ? exact : makeOnly).push(v); }
+        else if (aliases.some(a => a !== mk && vl.includes(a))) family.push(v);
+      }
+      return [...exact, ...base, ...makeOnly, ...family].slice(0, 30);
+    }
+    async function toolDecodeVin(args) {
+      const b = obdBase();
+      let vin = ((args && args.vin) || (lastObd && lastObd.vin) || "").trim();
+      if (!vin) { try { vin = ((await fetch((await carUrl()) + "/snapshot").then(r => r.json())).vin || "").trim(); } catch (_) {} }
+      if (!vin) return { error: "No VIN given and the car has not reported one yet. Connect the adapter first or pass a VIN." };
+      const info = await fetch(`${b}/vin-decode?vin=${encodeURIComponent(vin)}`).then(r => r.json());
+      if (info.make) {
+        try {
+          const v = await fetch(`${b}/vehicles`).then(r => r.json());
+          info.matched_signalsets = matchSignalsets(v.vehicles || [], info.make, info.model || "");
+        } catch (_) {}
+      }
+      return info;
+    }
+    async function toolGetTrend(args) {
+      const mins = Math.max(1, Math.min(120, Number(args && args.minutes) || 5));
+      let pts = [];
+      if (demoOn) {
+        pts = driveLog.map(r => ({ ts: Date.parse(r.ts), rpm: r.rpm, speed_mph: r.mph, coolant_f: r.coolant_f, voltage_v: r.battery_v, load_pct: r.load_pct, throttle_pct: r.throttle_pct }));
+      } else {
+        const d = await fetch((await carUrl()) + "/series").then(r => r.json());
+        pts = d.points || [];
+      }
+      const cutoff = Date.now() - mins * 60000;
+      pts = pts.filter(p => (p.ts || 0) >= cutoff);
+      if (!pts.length) return { ok: false, error: "No recorded readings in that window. Connect the adapter (or Demo) and let it run." };
+      const keys = new Set();
+      pts.forEach(p => Object.keys(p).forEach(k => { if (k !== "ts" && typeof p[k] === "number") keys.add(k); }));
+      const stats = {};
+      for (const k of keys) {
+        const v = pts.filter(p => typeof p[k] === "number").map(p => ({ t: p.ts, x: p[k] }));
+        if (!v.length) continue;
+        const xs = v.map(o => o.x), n = xs.length;
+        const sum = xs.reduce((a, c) => a + c, 0);
+        const dtMin = Math.max((v[n - 1].t - v[0].t) / 60000, 1e-6);
+        stats[k] = { first: v[0].x, last: v[n - 1].x, min: Math.min(...xs), max: Math.max(...xs), avg: +(sum / n).toFixed(2), change_per_min: +((v[n - 1].x - v[0].x) / dtMin).toFixed(3), samples: n };
+      }
+      const out = { ok: true, window_min: mins, samples: pts.length, span_s: Math.round((pts[pts.length - 1].ts - pts[0].ts) / 1000), stats };
+      const want = (args && Array.isArray(args.pids)) ? args.pids : [];
+      if (want.length) {
+        const step = Math.max(1, Math.floor(pts.length / 30));
+        out.points = pts.filter((_, i) => i % step === 0).map(p => { const o = { t: new Date(p.ts).toISOString() }; want.forEach(k => { if (k in p) o[k] = p[k]; }); return o; });
+      }
+      return out;
+    }
+    async function toolWebSearch(args) {
+      const base = baseUrlEl.value.trim().replace(/\/+$/, "");
+      if (!/\/v1$/.test(base) || /openai\.com|openrouter|googleapis|groq\.com|127\.0\.0\.1|localhost/.test(base)) return await PinoutAgent.phoneWebSearch(String((args && args.query) || "").trim());
+      const q = String((args && args.query) || "").trim();
+      if (!q) return { ok: false, error: "query is required" };
+      const n = Math.max(1, Math.min(8, Number(args && args.count) || 5));
+      try {
+        const r = await fetch(`${base.replace(/\/v1$/, "")}/extras/search?q=${encodeURIComponent(q)}&n=${n}`, { headers: { Authorization: "Bearer " + apiKeyEl.value.trim() } });
+        const d = await r.json();
+        if (!r.ok) return { ok: false, error: (d.error && d.error.message) || ("HTTP " + r.status) };
+        return { ok: true, query: q, results: d.results || [] };
+      } catch (e) { return { ok: false, error: "Search request failed: " + e.message }; }
+    }
+    const MODULE_LABELS = { "7E0": "Engine control (PCM)", "7E1": "Transmission control (TCM)", "720": "Instrument cluster", "726": "Body control (BCM)", "760": "ABS / brakes", "7E2": "Module 7E2", "7E4": "Module 7E4" };
+    const DEFAULT_MODULES = [["7E0","7E8"],["7E1","7E9"],["7E2","7EA"],["7E4","7EC"],["720","728"],["726","72E"],["760","768"]];
+    const LONG_MODULES = ["10", "18", "28", "60"].map((a) => ["18DA" + a + "F1", "18DAF1" + a]);
+    async function toolScanModules(args) {
+      if (demoOn) return { ok: false, error: "Deep scan needs the real car and adapter; it is not simulated in Demo mode." };
+      const b = obdBase();
+      const mods = new Map();
+      let sets = [];
+      if (args && args.vehicle) sets = [args.vehicle];
+      else { try { const v = await toolDecodeVin({}); sets = (v.matched_signalsets || []).slice(0, 3); } catch (_) {} }
+      for (const set of sets) {
+        try {
+          const d = await fetch(`${b}/modules?vehicle=${encodeURIComponent(set)}`).then(r => r.json());
+          for (const m of d.modules || []) if (/^([0-9A-F]{3}|18DA[0-9A-F]{4})$/i.test(m.hdr) && !mods.has(m.hdr)) mods.set(m.hdr, { hdr: m.hdr, rax: m.rax, categories: m.categories || [] });
+        } catch (_) {}
+      }
+      // A car talks either 11-bit or 29-bit addresses; ask only the kind this one speaks.
+      let protocol = "";
+      try { protocol = (await fetch((await carUrl()) + "/status").then(r => r.json())).protocol || ""; } catch (_) {}
+      const long = /29/.test(protocol);
+      for (const h of [...mods.keys()]) if ((h.length > 3) !== long) mods.delete(h);
+      for (const [h, r] of long ? LONG_MODULES : DEFAULT_MODULES) if (!mods.has(h)) mods.set(h, { hdr: h, rax: r, categories: [] });
+      const list = [...mods.values()].slice(0, 16);
+      const found = [], silent = [];
+      for (const m of list) {
+        try {
+          const r = await fetch(`${await carUrl()}/module-scan?hdr=${m.hdr}&rax=${m.rax}`).then(x => x.json());
+          if (r.ok === false) { silent.push(`${m.hdr}: ${r.error || "error"}`); if (/not connected/i.test(r.error || "")) break; continue; }
+          if (!r.responded) { silent.push(m.hdr); continue; }
+          found.push({ module: MODULE_LABELS[m.hdr] || ("Module " + m.hdr), hdr: m.hdr, rax: m.rax, covers: (m.categories || []).slice(0, 4), dtcs: r.dtcs || [], dtc_note: r.dtc_note, ident: r.ident });
+        } catch (e) { silent.push(`${m.hdr}: ${e.message}`); }
+      }
+      const faults = found.reduce((a, m) => a + (m.dtcs ? m.dtcs.length : 0), 0);
+      return { ok: true, modules_responded: found.length, modules_silent: silent, total_stored_faults: faults, modules: found,
+               note: "Module addresses come from the PinOut library for this vehicle; silent modules are absent on this car or do not answer standard requests." };
+    }
+    async function toolReadModulePids(args) {
+      if (demoOn) return { ok: false, error: "Module reads need the real car and adapter; not simulated in Demo mode." };
+      const b = obdBase();
+      const hdr = String(args.hdr || "").toUpperCase(), rax = String(args.rax || "").toUpperCase();
+      const id = /^([0-9A-F]{3}|18DA[0-9A-F]{4})$/;
+      if (!id.test(hdr) || !id.test(rax)) return { ok: false, error: "hdr and rax must be CAN ids: 3 hex digits, or 8 starting 18DA" };
+      const lim = Math.max(1, Math.min(30, Number(args.limit) || 15));
+      let veh = args.vehicle || "";
+      if (!veh) { try { const v = await toolDecodeVin({}); veh = (v.matched_signalsets || [])[0] || ""; } catch (_) {} }
+      const q = `${b}/brand-signals?hdr=${hdr}&vehicle=${encodeURIComponent(veh)}&q=${encodeURIComponent(args.query || "")}&kind=obd`;
+      const sigs = ((await fetch(q).then(r => r.json())).signals || []).filter(s => s.cmd).slice(0, lim);
+      if (!sigs.length) return { ok: false, error: `No PinOut signals found for ${veh || "this vehicle"} on module ${hdr}.` };
+      const rows = [];
+      for (const sg of sigs) {
+        const qp = new URLSearchParams({ cmd: sg.cmd, hdr, rax: sg.rax || rax });
+        if (sg.eax) qp.set("cea", sg.eax);
+        if (sg.formula) qp.set("formula", sg.formula);
+        if (sg.unit) qp.set("unit", sg.unit);
+        try {
+          const r = await fetch(`${await carUrl()}/query?${qp}`).then(x => x.json());
+          rows.push(r.value !== undefined ? { name: sg.name, value: r.value, unit: sg.unit || "" } : { name: sg.name, no_value: true, bytes: r.bytes });
+        } catch (e) { rows.push({ name: sg.name, error: e.message }); }
+      }
+      return { ok: true, vehicle: veh, module: MODULE_LABELS[hdr] || hdr, hdr, rax, read: rows.length, values: rows };
+    }
+    const NOTES_KEY = "car_notes_v1";
+    function loadNotes() { try { return JSON.parse(localStorage.getItem(NOTES_KEY) || "[]"); } catch (_) { return []; } }
+    function toolSaveNote(args) {
+      const notes = loadNotes();
+      const veh = (lastObd && (lastObd.vehicle_label || lastObd.vehicle)) || "Unknown vehicle";
+      const note = {
+        id: Date.now(), ts: new Date().toISOString(), vehicle: veh, vin: (lastObd && lastObd.vin) || "",
+        category: String(args.category || "general").slice(0, 24), title: String(args.title || "").slice(0, 160), content: String(args.content || "").slice(0, 4000)
+      };
+      if (!note.title || !note.content) return { ok: false, error: "title and content are required" };
+      notes.push(note);
+      while (notes.length > 200) notes.shift();
+      localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+      return { ok: true, saved: note.title, vehicle: veh, total_notes: notes.length };
+    }
+    function toolSearchNotes(args) {
+      const terms = String((args && args.query) || "").toLowerCase().match(/[a-z0-9]+/g) || [];
+      const vf = String((args && args.vehicle) || "").toLowerCase();
+      const scored = loadNotes().filter(n => !vf || (n.vehicle + " " + n.vin).toLowerCase().includes(vf)).map(n => {
+        const hay = (n.title + " " + n.content + " " + n.vehicle + " " + n.category).toLowerCase();
+        return { n, score: terms.reduce((a, t) => a + (hay.includes(t) ? 1 : 0), 0) };
+      }).filter(o => o.score > 0 || !terms.length).sort((a, b) => b.score - a.score || b.n.id - a.n.id).slice(0, 5);
+      return { ok: true, count: scored.length, notes: scored.map(o => ({ vehicle: o.n.vehicle, category: o.n.category, title: o.n.title, saved: o.n.ts, content: o.n.content.slice(0, 600) })) };
+    }
+    async function toolInspect() {
+      const safe = (p) => p.catch(e => ({ error: String(e && e.message || e) }));
+      const [live, dtcs, ready, freeze, vin, trend] = await Promise.all([
+        safe(executeLocalTool("get_live_obd", {})), safe(executeLocalTool("read_dtcs", {})), safe(executeLocalTool("read_readiness", {})),
+        safe(executeLocalTool("read_freeze_frame", {})), safe(toolDecodeVin({})), safe(toolGetTrend({ minutes: 5 }))
+      ]);
+      const veh = (live && (live.vehicle_label || live.vehicle)) || "";
+      return { live, dtcs, readiness: ready, freeze_frame: freeze, vin_decode: vin, trend_5min: trend, saved_notes: toolSearchNotes({ query: veh || "", vehicle: veh }) };
+    }
+
+
+    async function executeLocalTool(name, args) {
+      if (name === "scan_modules") return await toolScanModules(args || {});
+      if (name === "read_module_pids") return await toolReadModulePids(args || {});
+      if (name === "web_search") return await toolWebSearch(args || {});
+      if (name === "decode_vin") return await toolDecodeVin(args || {});
+      if (name === "get_trend") return await toolGetTrend(args || {});
+      if (name === "save_car_note") return toolSaveNote(args || {});
+      if (name === "search_car_notes") return toolSearchNotes(args || {});
+      if (name === "inspect_vehicle") return await toolInspect();
+      if (demoOn) {
+        if (name === "get_live_obd") return makeDemoSnapshot();
+        if (name === "read_dtcs") return { active: ["P0128"], pending: [], details: { P0128: "Coolant Thermostat (Coolant Temperature Below Thermostat Regulating Temperature)" } };
+        if (name === "read_readiness") return { supported: true, mil_on: true, ready: ["Misfire", "Fuel", "Components", "Catalyst", "O2 Sensor"], incomplete: [] };
+        if (name === "read_freeze_frame") return { supported: true, dtc: "P0128", coolant_f: 158.0, rpm: 1920, speed_mph: 54 };
+      }
+      const b = obdBase();
+      const car = await carUrl();
+      if (name === "get_live_obd") return await fetch(car + "/snapshot").then(r => r.json());
+      if (name === "read_dtcs") return await readCodes(car);
+      if (name === "lookup_dtc_library") return await fetch(b + "/dtc-search?q=" + encodeURIComponent(args.query || "")).then(r => r.json());
+      if (name === "read_readiness") return await fetch(car + "/readiness").then(r => r.json());
+      if (name === "read_freeze_frame") return await fetch(car + "/freezeframe").then(r => r.json());
+      if (name === "search_brand_signals") {
+        const u = `${b}/brand-signals?vehicle=${encodeURIComponent(args.vehicle || "")}&q=${encodeURIComponent(args.query || "")}&kind=${encodeURIComponent(args.kind || "obd")}`;
+        return await fetch(u).then(r => r.json());
+      }
+      if (name === "query_uds_pid") {
+        const qp = new URLSearchParams();
+        if (args.cmd) qp.set("cmd", args.cmd);
+        if (args.header || args.hdr) qp.set("hdr", args.header || args.hdr);
+        if (args.rax) qp.set("rax", args.rax);
+        if (args.formula) qp.set("formula", args.formula);
+        if (args.unit) qp.set("unit", args.unit);
+        return await fetch(`${car}/query?${qp.toString()}`).then(r => r.json());
+      }
+      return await PinoutAgent.execute(name, args);
+    }
+
+    // Reads a chat reply as it arrives. Services that do not stream answer in one piece; both work.
+    async function chatOnce(url, headers, payload, onText) {
+      const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ ...payload, stream: true }) });
+      if (!(r.headers.get("content-type") || "").includes("event-stream")) {
+        const j = await r.json();
+        if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+        const c = j.choices && j.choices[0];
+        return { message: c && c.message, finish: c && c.finish_reason, usage: j.usage };
+      }
+      const message = { content: "", tool_calls: [] };
+      let finish = "", usage = null, buf = "";
+      const take = (line) => {
+        if (!line.startsWith("data:")) return;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") return;
+        let j; try { j = JSON.parse(data); } catch (_) { return; }
+        if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+        if (j.usage) usage = j.usage;
+        const c = j.choices && j.choices[0];
+        if (!c) return;
+        if (c.finish_reason) finish = c.finish_reason;
+        const delta = c.delta || {};
+        if (delta.content) { message.content += delta.content; onText(message.content); }
+        for (const [n, t] of (delta.tool_calls || []).entries()) {
+          const at = t.index ?? (t.id ? message.tool_calls.length : n);
+          const call = (message.tool_calls[at] ||= { id: "", type: "function", function: { name: "", arguments: "" } });
+          if (t.id) call.id = t.id;
+          if (t.function?.name && !call.function.name) call.function.name = t.function.name;
+          if (t.function?.arguments) call.function.arguments += t.function.arguments;
+        }
+      };
+      const reader = r.body.getReader(), decode = new TextDecoder();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decode.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop();
+        lines.forEach(take);
+      }
+      take(buf);
+      message.tool_calls = message.tool_calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || "call_" + i }));
+      return { message, finish, usage };
+    }
+
+    let answering = false;
+    document.getElementById("f").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const qEl = document.getElementById("q");
+      const text = qEl.value.trim();
+      if (!text || answering) return;
+      qEl.value = "";
+      add("user", text);
+
+      const url = baseUrlEl.value.replace(/\/+$/, "") + "/chat/completions";
+      const key = apiKeyEl.value.trim();
+      if (insecureUrl(url) && window.PinoutNative && PinoutNative.getSecuritySettings) {
+        let sec = {}; try { sec = JSON.parse(PinoutNative.getSecuritySettings() || "{}"); } catch (_) {}
+        if (sec.strictHttps) { add("asst", "Strict mode is on, so plain http:// addresses are blocked. Use https:// or turn strict mode off in Privacy & security."); return; }
+      }
+      if (key && insecureUrl(url) && !sessionStorage.getItem("warned_" + url)) {
+        sessionStorage.setItem("warned_" + url, "1");
+        add("tool", "⚠ Sending your API key over plain http:// (not encrypted). Continuing as you chose.");
+      }
+      const model = modelIdEl.value.trim() || "gpt-4o-mini";
+      if (!key && !url.includes("127.0.0.1") && !url.includes("localhost")) {
+        setupDrawer.classList.add("open");
+        add("asst", "Tap ⚙️ above to paste your API key (OpenAI / OpenRouter / Gemini / Groq) or point to a local Ollama endpoint.");
+        return;
+      }
+
+      const ctx = lastObd && lastObd.connected
+        ? `\n[Live OBD context: vehicle=${lastObd.vehicle_label || lastObd.vehicle || "unknown"}, metrics=${JSON.stringify(lastObd.pids || lastObd.metrics || {})}]`
+        : "";
+      msgs.push({ role: "user", content: text + ctx });
+
+      const pending = add("asst", "Thinking…");
+      answering = true;
+      const historyAt = msgs.length - 1;       // where this question sits, to undo it if the request fails
+      const ROUNDS = 8;
+      try {
+        let finalReply = "";
+        for (let round = 0; round < ROUNDS; round++) {
+          const payload = { model, messages: recentMessages(), max_tokens: 2000 };
+          // The last round has no tools, so there is always an answer at the end.
+          if (round < ROUNDS - 1) { payload.tools = LOCAL_TOOLS; payload.tool_choice = "auto"; }
+          const headers = { "Content-Type": "application/json" };
+          if (key) headers["Authorization"] = "Bearer " + key;
+          const got = await chatOnce(url, headers, payload, (sofar) => { pending.textContent = sofar; chatEl.scrollTop = chatEl.scrollHeight; });
+          if (got.usage && got.usage.total_tokens) { const tot = (parseInt(localStorage.getItem("pai_tokens_total") || "0", 10) || 0) + got.usage.total_tokens; localStorage.setItem("pai_tokens_total", String(tot)); showTokenUse(); }
+          const choiceMsg = got.message;
+          if (!choiceMsg) throw new Error("Empty model response");
+          const calls = choiceMsg.tool_calls || [];
+          if (calls.length > 0) {
+            msgs.push({ role: "assistant", content: choiceMsg.content || "", tool_calls: calls });
+            for (const tc of calls) {
+              const fnName = tc.function?.name || "";
+              let fnArgs = {};
+              try { fnArgs = JSON.parse(tc.function?.arguments || "{}"); } catch (_) {}
+              chatEl.insertBefore(add("tool", `🔧 ${fnName}(${JSON.stringify(fnArgs)})`), pending);
+              let result;
+              try { result = await executeLocalTool(fnName, fnArgs); }
+              catch (err) { result = { error: err.message }; }
+              msgs.push({ role: "tool", tool_call_id: tc.id, name: fnName, content: JSON.stringify(result).slice(0, 4500) });
+            }
+            pending.textContent = "Analyzing car data…";
+            continue;
+          }
+          finalReply = (choiceMsg.content || "").trim() || "(no reply)";
+          if (got.finish === "length") finalReply += "\n… (cut off: ask me to continue)";
+          msgs.push({ role: "assistant", content: finalReply });
+          break;
+        }
+        pending.textContent = finalReply || "(no reply)";
+        speakReply(finalReply);
+      } catch (err) {
+        msgs.splice(historyAt);                // a half-finished exchange would break the next request
+        pending.textContent = "Error: " + err.message;
+      }
+      answering = false;
+      saveChat();
+    });
+
+    if (!restoreChat()) {
+      add("asst", "⚡ PinoutAI is ready.\n• Tap 🚗 OBD to connect your adapter, or 🧪 Demo to try it without a car.\n• Tap ⚙️ to add your API key or scan your agent's QR code.\n• 🧰 Car has gauges, codes, trips and checks, and works without the AI.").dataset.greeting = "1";
+    }
+  </script>
+  <script src="car/car-local.js"></script>
+  <script src="car/car-decode.js"></script>
+  <script src="car/car.js"></script>
+  <script src="car/car-more.js"></script>
+  <script src="car/car-gauges.js"></script>
+  <script src="car/car-pro.js"></script>
+  <script src="car/car-active.js"></script>
+  <script src="car/car-health.js"></script>
+  <script src="car/car-extra.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+
+# Android build artifacts & signing keys
+.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+android-app/.gradle/
+android-app/assets/web/
+*.keystore
+*.jks
+android-app/keystore.properties
+*.apk
+*.aab
+*.idsig
+
+# Runtime / secrets
+.env
+*.bak*

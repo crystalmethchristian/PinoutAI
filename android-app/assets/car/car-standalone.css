@@ -1,0 +1,7 @@
+/* Gives the Car menu the colours and window styles the server page normally provides. */
+:root { --surface: var(--panel); --surface-2: var(--card); --danger: var(--err); }
+.modal-backdrop { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.7); }
+.modal-backdrop.open { display: flex; }
+.car-sheet { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; color: var(--text); }
+.car-head .icon-btn { min-width: 36px; height: 36px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.history-note { font-size: 0.83rem; color: var(--muted); }

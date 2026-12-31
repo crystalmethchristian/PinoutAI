@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>if(location.pathname==="/voice"){location.replace("/voice/"+location.search+location.hash);}</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PinoutAI</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./static/vendor/maplibre-gl.css" />
+  <link rel="stylesheet" href="./static/styles.css?v=37" />
+  <link rel="stylesheet" href="./static/car.css?v=7">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div id="brandHealthBtn" class="brand brand-clickable" role="button" tabindex="0" title="Tap for live system health">
+        <span id="connDot" class="dot"></span>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <span class="brand-title">PinoutAI</span>
+            <span id="nativeModePill" class="native-mode-pill" style="display:none;" title="Tap to switch Server / Standalone BYOK">APK</span>
+            <span id="statusPill" class="pill pill-inline" style="display:none;" aria-hidden="true">Connecting…</span>
+          </div>
+          <div id="sessionSub" class="brand-sub">On-device · Bring Your Own Key</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="replyMuteBtn" class="icon-btn top-ico" title="Voice or text-only replies" aria-label="Voice or text-only replies">🔊</button>
+        <button id="driveViewBtn" class="icon-btn top-ico" title="Driving Focus Mode" aria-label="Driving Focus Mode">🚘</button>
+        <button id="historyBtn" class="icon-btn top-ico" title="Voice Session History" aria-label="History">🕘</button>
+        <button id="newCallBtn" class="icon-btn top-ico" title="New Voice Session" aria-label="New Session">＋</button>
+        <button id="settingsBtn" class="icon-btn top-ico" title="Settings" aria-label="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <div class="control-strip unified-bar">
+      <div class="mode-bar mode-compact">
+        <button id="modePtt" type="button" class="mode-btn active" title="Push to Talk">PTT</button>
+        <button id="modeLive" type="button" class="mode-btn" title="Hands-Free Live Call">Live</button>
+      </div>
+      <button id="modelPickerBtn" type="button" class="ctrl-btn model-picker-btn" title="Choose LLM model">
+        <span id="modelPickerDot" class="model-dot"></span>
+        <span id="modelPickerLabel" class="model-picker-label">Default Model</span>
+        <span class="model-picker-caret">▾</span>
+      </button>
+      <button id="obdBtn" type="button" class="ctrl-btn obd-btn" title="Toggle direct vLinker MC+ read-only OBD bridge">🚗 OBD</button>
+      <button id="obdGraphsBtn" type="button" class="ctrl-btn obd-graphs-btn" style="display:none;" title="Open live OBD trend graphs &amp; car inspection">📊</button>
+      <button id="carBtn" type="button" class="ctrl-btn car-btn-open" title="Car menu: codes, trips, fuel, maintenance" aria-label="Car menu">🧰 Car</button>
+    </div>
+
+    <div id="statusRow" class="status-row" style="display:none;">
+      <span id="liveTimerPill" class="pill live-timer-pill" style="display:none;"><span class="live-pulse"></span><span id="liveTimerText">00:00</span></span>
+      <span id="latencyPill" class="pill latency" style="display:none;"></span>
+      <button id="towerPill" type="button" class="pill tower" style="display:none;cursor:pointer;" title="Tap to stop running sub-agent">Agent working… ✕</button>
+    </div>
+
+    <div id="obdHud" class="obd-hud" style="display:none;"></div>
+
+    <div id="quickBar" class="quick-bar">
+      <button type="button" class="quick-chip" data-quick="car">🚗 Car Health</button>
+      <button type="button" class="quick-chip" data-quick="farm">🖥️ Farm</button>
+      <button type="button" class="quick-chip" data-quick="idpart">📷 ID Part</button>
+      <button type="button" class="quick-chip" data-quick="weather">☀️ Weather</button>
+      <button type="button" class="quick-chip" data-quick="savecall">📝 Save Call</button>
+    </div>
+
+    <div class="transcript-wrap">
+      <div id="emptyWelcome" class="empty-welcome">
+        <div class="welcome-badge">🎙️ PinoutAI</div>
+        <div id="welcomeSub" class="welcome-sub">Hold to talk, switch to Live Call for screen-locked hands-free, or tap your headphone to mute/listen.</div>
+        <div class="welcome-grid">
+          <button type="button" class="welcome-card" data-prompt="Give me a quick car health check from OBD.">
+            <span class="wc-ico">🚗</span>
+            <span class="wc-txt"><strong>Car Health</strong><span>Live OBD &amp; codes</span></span>
+          </button>
+          <button type="button" class="welcome-card" data-prompt="Check farm status and tell me which models are loaded.">
+            <span class="wc-ico">🖥️</span>
+            <span class="wc-txt"><strong>Farm Status</strong><span>GPUs &amp; loaded models</span></span>
+          </button>
+          <button type="button" class="welcome-card" data-prompt="__IDPART__">
+            <span class="wc-ico">📷</span>
+            <span class="wc-txt"><strong>ID a Part</strong><span>Snap photo or PDF</span></span>
+          </button>
+          <button type="button" class="welcome-card" data-prompt="What's the weather and traffic looking like right now?">
+            <span class="wc-ico">☀️</span>
+            <span class="wc-txt"><strong>Weather</strong><span>Local forecast &amp; road</span></span>
+          </button>
+        </div>
+      </div>
+      <main id="transcript" class="transcript"></main>
+      <button id="scrollBottomBtn" type="button" class="scroll-bottom-btn" style="display:none;">↓ Latest</button>
+    </div>
+
+    <div id="driveGaugeDeck" class="drive-gauge-deck">
+      <div class="drive-deck-top">
+        <div class="drive-tab-bar" role="tablist" aria-label="Cockpit views (swipe left or right)">
+          <button id="driveTabDials" type="button" class="drive-tab-btn active" data-deck="dials">🎛️ Dials</button>
+          <button id="driveTabMap" type="button" class="drive-tab-btn" data-deck="map">🧭 Nav</button>
+          <button id="driveTabTiles" type="button" class="drive-tab-btn" data-deck="tiles">📊 Tiles</button>
+        </div>
+        <button id="driveLibraryBtn" type="button" class="drive-charts-pill" title="Check Engine Code Library &amp; Stat Glossary">📚</button>
+        <button id="driveDeckChartsBtn" type="button" class="drive-charts-pill" title="Open Full Charts &amp; Diagnostics">📈</button>
+      </div>
+      <div class="drive-deck-sub">
+        <span id="driveDeckTitle" class="drive-deck-title">🚘 Cockpit · Standby</span>
+        <button id="driveHzBadge" type="button" class="drive-hz-badge" style="display:none;" title="Live OBD refresh rate — tap to tune polling speed">⚡ -- Hz</button>
+        <div id="driveSwipeDots" class="drive-swipe-dots" title="Swipe left/right to switch views">
+          <span class="ds-dot active" data-deck="dials"></span>
+          <span class="ds-dot" data-deck="map"></span>
+          <span class="ds-dot" data-deck="tiles"></span>
+          <span class="ds-hint">⇄ Swipe</span>
+        </div>
+      </div>
+      <div id="driveEditBar" class="drive-edit-bar" style="display:none;">
+        <span class="drive-edit-hint">✎ Drag or tap ◀ ▶ to reorder</span>
+        <div class="drive-edit-btns">
+          <button id="driveAddGaugeBtn" type="button" class="drive-mini-btn active">＋ Gauge</button>
+          <button id="driveResetGaugesBtn" type="button" class="drive-mini-btn">↺</button>
+          <button id="driveEditDoneBtn" type="button" class="drive-mini-btn edit-done">✓ Done</button>
+        </div>
+      </div>
+      <div id="driveShiftBar" class="mpg-eco-bar drive-shift-bar"></div>
+      <div id="driveDialGrid" class="drive-dial-grid"></div>
+      <div id="driveTileGrid" class="drive-tile-grid" style="display:none;"></div>
+      <div id="driveMapWrap" class="drive-map-wrap" style="display:none;">
+        <div id="driveTurnBanner" class="drive-turn-banner" style="display:none;">
+          <div id="driveTurnIcon" class="drive-turn-icon">↑</div>
+          <div class="drive-turn-copy">
+            <div class="drive-turn-top-row">
+              <span id="driveTurnDist" class="drive-turn-dist">0.4 mi</span>
+              <span id="driveTurnEta" class="drive-turn-eta">14.6 mi · 25 min</span>
+            </div>
+            <div id="driveTurnInstr" class="drive-turn-instr">Head north on I-85</div>
+            <div id="driveTurnNext" class="drive-turn-next"></div>
+          </div>
+          <div class="drive-turn-btns">
+            <button id="driveNavMuteBtn" type="button" class="drive-turn-btn" title="Toggle spoken turn-by-turn">🔊</button>
+            <button id="driveNavEndBtn" type="button" class="drive-turn-btn end" title="Cancel navigation">✕ End</button>
+          </div>
+        </div>
+        <div class="drive-map-canvas-box">
+          <div id="driveMapEl" class="drive-map-el"></div>
+          <div class="drive-map-overlay-top">
+            <div id="driveGpsSpeed" class="drive-gps-badge">0 MPH</div>
+            <div id="driveRouteEta" class="drive-eta-badge" style="display:none;"></div>
+            <div class="drive-map-fabs">
+              <button id="driveMapPitchBtn" type="button" class="drive-map-fab active" title="Toggle 3D Heading-Up / 2D North-Up">3D</button>
+              <button id="driveMapVoiceMuteBtn" type="button" class="drive-map-fab" title="Mute / Unmute Turn-by-Turn Nav Voice">🔊</button>
+              <button id="driveMapCenterBtn" type="button" class="drive-map-fab active" title="Auto-follow GPS">🎯</button>
+            </div>
+          </div>
+          <div id="driveMapSuggestList" class="drive-map-suggest-list" style="display:none;"></div>
+          <form id="driveMapSearchForm" class="drive-map-nav-bar">
+            <input id="driveMapDestInput" type="text" placeholder="Search place or address…" autocomplete="off" />
+            <button id="driveMapClearBtn" type="button" class="drive-map-clear-btn" style="display:none;" title="Clear / Cancel route">✕</button>
+            <button type="submit" class="drive-map-go-btn" title="Start 3D Turn-by-Turn">▶ Go</button>
+            <button id="driveMapGmapsBtn" type="button" class="drive-map-gmaps-btn" title="Open in Google Maps">G-Maps</button>
+          </form>
+        </div>
+        <div id="driveMapHudStrip" class="drive-map-hud-strip"></div>
+      </div>
+      <div id="driveStandbyNote" class="drive-standby-note" style="display:none;">
+        <span>Adapter not connected — tap <strong>🚗 OBD</strong> above to stream live gauges</span>
+      </div>
+    </div>
+
+    <div id="driveLastReply" class="drive-last-reply">
+      <div class="drive-reply-head">
+        <span class="drive-reply-label">PinoutAI</span>
+        <button id="driveReplyReplayBtn" type="button" class="drive-mini-btn" style="display:none;" title="Replay &amp; scrub last voice note">🔊 Replay</button>
+      </div>
+      <div id="driveLastReplyText" class="drive-reply-text">Ready — tap your headphone or the Talk button below.</div>
+    </div>
+
+    <div id="workingBanner" class="working-banner" style="display:none;">
+      <span class="work-spinner"></span>
+      <span id="workingBadge" class="work-badge">WORKING</span>
+      <span id="workingDetail" class="work-detail">Thinking…</span>
+      <span id="workingElapsed" class="work-elapsed">0:00</span>
+    </div>
+
+    <div id="offlineQueueBar" class="offline-queue-bar" style="display:none;">
+      <span id="offlineQueueText">📡 Queued — waiting for signal</span>
+      <button id="clearOfflineQueueBtn" type="button" class="icon-btn">✕ Clear</button>
+    </div>
+
+    <div id="voicePlayerBar" class="voice-player-bar" style="display:none;">
+      <div class="vp-top">
+        <button id="vpPlayBtn" type="button" class="vp-play-btn" title="Play / Pause voice note">▶</button>
+        <div class="vp-wave-wrap">
+          <div id="vpMeta" class="vp-meta">
+            <span id="vpTitle" class="vp-title">Last Voice Note</span>
+            <span id="vpTime" class="vp-time">0:00 / 0:00</span>
+          </div>
+          <div id="vpWaveTrack" class="vp-wave-track" role="slider" aria-label="Scrub voice note" tabindex="0">
+            <div id="vpWaveBars" class="vp-wave-bars"></div>
+            <div id="vpPlayhead" class="vp-playhead"></div>
+          </div>
+        </div>
+        <button id="vpCloseBtn" type="button" class="vp-ico-btn vp-close" title="Hide player">✕</button>
+      </div>
+      <div class="vp-controls">
+        <button id="vpRestartBtn" type="button" class="vp-chip" title="Replay from start">↺ Replay</button>
+        <button id="vpBackBtn" type="button" class="vp-chip" title="Rewind 10 seconds">−10s</button>
+        <button id="vpFwdBtn" type="button" class="vp-chip" title="Forward 10 seconds">+10s</button>
+        <button id="vpSpeedBtn" type="button" class="vp-chip vp-speed" title="Playback speed">1×</button>
+      </div>
+    </div>
+
+    <section class="orb-zone">
+      <div class="talk-dock">
+        <div class="talk-dock-left">
+          <button id="replayLastBtn" type="button" class="dock-btn dock-replay" style="display:none;" title="Replay &amp; scrub last voice note">↺</button>
+          <button id="muteBtn" class="dock-btn mute-btn" style="display:none;" title="Mute or unmute Live Call microphone">🔇</button>
+          <button id="cancelBtn" class="dock-btn cancel-btn" style="display:none;" title="Cancel recording, transcription, or undo bad turn">✕</button>
+          <button id="stopBtn" class="dock-btn stop-btn" style="display:none;" title="Stop PinoutAI speaking (keep turn)">⏹</button>
+        </div>
+        <div class="orb-stage">
+          <canvas id="orbCanvas" class="orb-canvas" width="240" height="80"></canvas>
+          <button id="orbBtn" class="orb" aria-label="Talk to PinoutAI">
+            <span id="orbIcon" class="orb-icon">🎙️</span>
+            <span id="orbLabel" class="orb-label">Hold to Talk</span>
+          </button>
+          <div class="meter-wrap"><div id="meterFill" class="meter-fill"></div></div>
+        </div>
+      </div>
+      <div class="sub-actions" style="display:none;"></div>
+    </section>
+
+    <div id="attachStrip" class="attach-strip" style="display:none;"></div>
+
+    <form id="textForm" class="text-bar">
+      <input id="photoInput" type="file" accept="image/*,application/pdf,.pdf" multiple style="display:none;" />
+      <button id="photoBtn" type="button" class="photo-btn" title="Attach photos or PDF (up to 4)">📷</button>
+      <input id="textInput" type="text" placeholder="Type, or attach photos/PDF & talk…" autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <div id="historyModal" class="modal-backdrop">
+    <div class="modal history-modal">
+      <div class="modal-head">
+        <h3>Voice Session History</h3>
+        <button id="closeHistoryBtn" class="icon-btn">✕</button>
+      </div>
+      <div class="history-note">Tap a session to resume it. Full-text search scans all messages.</div>
+      <div id="historyTabBar" class="history-tabs">
+        <button type="button" class="htab-btn active" data-htab="sessions">💬 All Calls</button>
+        <button type="button" class="htab-btn" data-htab="bookmarks">⭐ Bookmarks</button>
+      </div>
+      <input id="historySearchInput" class="history-search" type="search" placeholder="Search all messages, part numbers, DTCs…" autocomplete="off" />
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal settings-modal">
+      <div class="modal-head">
+        <h3>Settings</h3>
+        <button id="closeSettingsTopBtn" type="button" class="icon-btn">✕</button>
+      </div>
+
+      <div id="presetBar" class="preset-bar">
+        <button type="button" class="preset-btn" data-preset="driving" title="1.5x boost, noisy-car VAD, OBD alerts, short replies">🚗 Driving</button>
+        <button type="button" class="preset-btn" data-preset="shop" title="medium.en engineering STT, review-before-send, balanced replies">🔧 Shop</button>
+        <button type="button" class="preset-btn" data-preset="quiet" title="1.0x boost, normal VAD, barge-in ON, short replies">🏠 Quiet</button>
+      </div>
+
+      <div id="settingsTabs" class="settings-tabs" role="tablist">
+        <button type="button" class="stab-btn active" data-tab="voice">Voice</button>
+        <button type="button" class="stab-btn" data-tab="call">Call &amp; Audio</button>
+        <button type="button" class="stab-btn" data-tab="brain">Brain</button>
+        <button type="button" class="stab-btn" data-tab="obd">OBD &amp; Car</button>
+      </div>
+
+      <div class="settings-body">
+        <!-- TAB 1: VOICE & UI -->
+        <div class="stab-panel active" data-panel="voice">
+          <label class="field">
+            Voice (Studio, Character &amp; Cloned)
+            <div class="voice-row">
+              <button id="voicePickerBtn" type="button" class="ctrl-btn model-picker-btn" style="flex:1;justify-content:space-between;">
+                <span id="voicePickerLabel">George (PinoutAI Default · UK Male)</span>
+                <span class="model-caret">▾</span>
+              </button>
+              <select id="voiceSelect" style="display:none;"></select>
+              <button id="testVoiceBtn" type="button" class="icon-btn" title="Preview selected voice">🔊 Test</button>
+            </div>
+          </label>
+          <label class="row-check">
+            <span>Character Persona Mode (speak in character)</span>
+            <input id="personaModeCheck" type="checkbox" />
+          </label>
+          <div class="clone-card">
+            <div class="clone-head">🎙️ Clone a New Voice (8–10s clip)</div>
+            <div class="clone-row">
+              <input id="cloneVoiceName" type="text" placeholder="Voice name (e.g. Alex, Sam)…" autocomplete="off" />
+            </div>
+            <div class="clone-actions">
+              <button id="cloneRecBtn" type="button" class="icon-btn">🔴 Record 8s</button>
+              <button id="cloneUploadBtn" type="button" class="icon-btn">📁 Upload Audio</button>
+              <input id="cloneFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" style="display:none;" />
+            </div>
+            <div id="cloneStatus" class="clone-status"></div>
+          </div>
+          <label class="field">
+            Speed: <span id="speedVal">1.05x</span>
+            <input id="speedRange" type="range" min="0.85" max="1.35" step="0.05" value="1.05" />
+          </label>
+          <label class="field">
+            Voice Volume Boost (highway / car): <span id="boostVal">1.0x</span>
+            <input id="boostRange" type="range" min="1.0" max="2.0" step="0.1" value="1.0" />
+          </label>
+          <label class="field">
+            Color Theme (10 Instrument Clusters)
+            <select id="themeSelect">
+              <option value="cyan">Cyan Telemetry (Default)</option>
+              <option value="amoled">AMOLED Night (Pitch Black)</option>
+              <option value="amber">BMW Amber Dash</option>
+              <option value="emerald">Emerald Shop</option>
+              <option value="crimson">Crimson Sport</option>
+              <option value="porsche">Porsche GT Silver &amp; Yellow</option>
+              <option value="nismo">JDM Nismo Carbon &amp; Red</option>
+              <option value="raptor">Ford Raptor Baja Orange</option>
+              <option value="tesla">Tesla Minimal Slate</option>
+              <option value="synth80s">Retro 80s VFD Green/Magenta</option>
+            </select>
+          </label>
+          <div class="theme-custom-row">
+            <label class="field" style="flex:1;margin:0;">
+              Custom Accent
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input id="customAccentInput" type="color" value="#38bdf8" style="width:42px;height:32px;padding:2px;border-radius:8px;cursor:pointer;" />
+                <button id="resetAccentBtn" type="button" class="icon-btn" style="font-size:0.72rem;padding:4px 8px;">Reset</button>
+              </div>
+            </label>
+            <label class="field" style="flex:1;margin:0;">
+              Glass Depth: <span id="glassVal">80%</span>
+              <input id="glassRange" type="range" min="40" max="100" step="5" value="80" />
+            </label>
+          </div>
+          <label class="row-check">
+            <span>Auto Day / AMOLED Night Theme (after 7 PM)</span>
+            <input id="autoNightThemeCheck" type="checkbox" />
+          </label>
+          <label class="field">
+            Transcript Text Size
+            <select id="textSizeSelect">
+              <option value="compact">Compact</option>
+              <option value="normal">Normal (Default)</option>
+              <option value="large">Large (Dash Mount)</option>
+            </select>
+          </label>
+          <label class="row-check">
+            <span>Haptic Feedback (vibration on tap)</span>
+            <input id="hapticsCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Audio Cues (subtle lock-screen tones)</span>
+            <input id="audioCuesCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Show Quick-Action Chips</span>
+            <input id="quickBarCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Show Latency HUD</span>
+            <input id="latencyCheck" type="checkbox" checked />
+          </label>
+        </div>
+
+        <!-- TAB 2: CALL, HEADPHONE & MIC -->
+        <div class="stab-panel" data-panel="call">
+          <label class="field">
+            Headphone Single-Tap Action (Live Call)
+            <select id="headphoneModeSelect">
+              <option value="toggle">Mute / Listen Toggle (Default)</option>
+              <option value="walkie">Walkie-Talkie (Tap to talk, auto-mute after reply)</option>
+              <option value="interrupt">Interrupt PinoutAI &amp; Listen Immediately</option>
+            </select>
+          </label>
+          <label class="row-check">
+            <span>Keep Active in Background (screen-locked replies)</span>
+            <input id="keepBgCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Auto-Mute After PinoutAI Replies</span>
+            <input id="autoMuteCheck" type="checkbox" />
+          </label>
+          <label class="row-check">
+            <span>"Hey PinoutAI" Wake-Word Gate (ignore passengers)</span>
+            <input id="wakeWordCheck" type="checkbox" />
+          </label>
+          <label class="row-check">
+            <span>Mic Sleeps During Music (tap orb or headphone button to re-arm)</span>
+            <input id="musicSleepCheck" type="checkbox" />
+          </label>
+          <label class="field">
+            Transcription Accuracy
+            <select id="sttModelSelect">
+              <option value="small.en">Accurate (small.en · Recommended)</option>
+              <option value="medium.en">High Precision (medium.en · Engineering)</option>
+              <option value="base.en">Fast (base.en · Basic)</option>
+            </select>
+          </label>
+          <label class="field">
+            Custom Jargon / Words (helps transcription)
+            <input id="sttVocabInput" type="text" placeholder="e.g. SolidCraft, 304L, kPa, CAN bus, MOSFET…" autocomplete="off" />
+          </label>
+          <label class="field">
+            Hands-Free Mic Sensitivity: <span id="vadVal">Normal</span>
+            <input id="vadRange" type="range" min="1" max="5" step="1" value="3" />
+          </label>
+          <div class="cal-box">
+            <div class="cal-head">
+              <span>Live Mic vs Trigger</span>
+              <span id="calReadout" class="cal-readout">Idle</span>
+            </div>
+            <div class="cal-meter">
+              <div id="calLevelFill" class="cal-level-fill"></div>
+              <div id="calFloorMark" class="cal-floor-mark" title="Noise floor"></div>
+              <div id="calThreshMark" class="cal-thresh-mark" title="Trigger threshold"></div>
+            </div>
+            <div class="cal-actions">
+              <button id="calBtn" type="button" class="icon-btn">🎚️ Calibrate 2s</button>
+              <span class="cal-hint">Stay silent 2s in car/shop to auto-tune</span>
+            </div>
+          </div>
+          <label class="field">
+            Live Call Pause Before Sending: <span id="silenceVal">1.1s</span>
+            <input id="silenceRange" type="range" min="700" max="2400" step="100" value="1100" />
+          </label>
+          <label class="row-check">
+            <span>Auto Noise-Floor VAD (car / shop)</span>
+            <input id="adaptiveVadCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Tap-to-Toggle PTT (instead of hold)</span>
+            <input id="tapPttCheck" type="checkbox" />
+          </label>
+          <label class="row-check">
+            <span>Hands-Free Barge-In (headphones / BT)</span>
+            <input id="bargeInCheck" type="checkbox" />
+          </label>
+          <label class="row-check">
+            <span>Keep Screen Awake in Live Call</span>
+            <input id="keepScreenOnCheck" type="checkbox" />
+          </label>
+          <label class="row-check">
+            <span>Hands-Free Voice Commands</span>
+            <input id="voiceCmdCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Review Before Send (engineering mode)</span>
+            <input id="reviewSendCheck" type="checkbox" />
+          </label>
+        </div>
+
+        <!-- TAB 3: BRAIN & BACKUP -->
+        <div class="stab-panel" data-panel="brain">
+          <div class="field" id="secField">
+            🔒 Privacy &amp; security
+            <div id="secList" style="margin-top:6px;"></div>
+          </div>
+          <div class="field" id="setupField">
+            ✅ Setup checklist
+            <div id="setupList" style="margin-top:6px;"></div>
+          </div>
+          <label class="field">
+            Response Length
+            <select id="verbositySelect">
+              <option value="short">Short (Default · Direct &amp; punchy)</option>
+              <option value="balanced">Balanced (2–4 sentences)</option>
+              <option value="detailed">Detailed (Full walkthroughs)</option>
+            </select>
+          </label>
+          <label class="field">
+            Creativity (Temperature): <span id="tempVal">0.50</span>
+            <input id="tempRange" type="range" min="0.1" max="0.9" step="0.05" value="0.5" />
+          </label>
+          <label class="row-check">
+            <span>Smart Auto-Model Routing (pick fastest healthy node)</span>
+            <input id="autoModelRoutingCheck" type="checkbox" />
+          </label>
+          <label class="row-check">
+            <span>Allow Background Sub-Agents</span>
+            <input id="allowSubagentsCheck" type="checkbox" />
+          </label>
+          <div id="subagentWhy" style="display:none;font-size:12px;color:#fbbf24;margin:-4px 0 8px 0;"></div>
+          <label class="field">
+            Sub-Agent Model (all farm models)
+            <select id="subagentModelSelect">
+              <option value="default">Default Model</option>
+              
+              
+              
+            </select>
+          </label>
+          <label class="field">
+            Sub-Agent Timeout (when enabled)
+            <select id="subagentTimeoutSelect">
+              <option value="300">5 minutes</option>
+              <option value="600">10 minutes</option>
+              <option value="900" selected>15 minutes (Default)</option>
+              <option value="1800">30 minutes</option>
+              <option value="3600">60 minutes</option>
+            </select>
+          </label>
+          <label class="row-check">
+            <span>Spoken Tool Fillers ("Checking the car…")</span>
+            <input id="toolFillersCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Deep Thinking (reasons before replying — sharper diagnostics, slower first token)</span>
+            <input id="thinkingCheck" type="checkbox" />
+          </label>
+          <label class="field">
+            Extra Custom Instructions (injected into PinoutAI's prompt)
+            <textarea id="customInstrInput" rows="3" placeholder="e.g. Give metric and imperial specs together. Skip disclaimers and keep it sharp."></textarea>
+          </label>
+          <div class="settings-divider">BYOK AI Providers (Bring Your Own Key / Endpoint)</div>
+          <div class="clone-card">
+            <div class="clone-head">🔌 Active AI Endpoint</div>
+            <div id="providerList" class="garage-list"></div>
+            <div class="byok-presets">
+              <button type="button" class="icon-btn byok-preset-btn" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini" data-name="OpenAI">OpenAI</button>
+              <button type="button" class="icon-btn byok-preset-btn" data-url="https://openrouter.ai/api/v1" data-model="anthropic/claude-3.5-sonnet" data-name="OpenRouter">OpenRouter</button>
+              <button type="button" class="icon-btn byok-preset-btn" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:14b" data-name="Local Ollama">Ollama</button>
+            </div>
+            <div class="byok-form-grid">
+              <input id="byokName" type="text" placeholder="Profile name (e.g. OpenAI)" autocomplete="off" />
+              <input id="byokModel" type="text" placeholder="Model ID (e.g. gpt-4o-mini)" autocomplete="off" />
+              <input id="byokUrl" type="url" placeholder="Base URL (https://api.openai.com/v1)" autocomplete="off" style="grid-column:1/-1;" />
+              <input id="byokKey" type="password" placeholder="API Key (sk-... optional for local)" autocomplete="off" style="grid-column:1/-1;" />
+            </div>
+            <div class="clone-actions" style="margin-top:6px;">
+              <button id="byokTestBtn" type="button" class="icon-btn">⚡ Test</button>
+              <button id="byokSaveBtn" type="button" class="icon-btn obd-act-accent">+ Save &amp; Activate</button>
+            </div>
+            <div id="byokStatus" class="clone-status"></div>
+          </div>
+          <div class="settings-divider">Settings Backup, Standalone DB &amp; Setup</div>
+          <div class="backup-row">
+            <button id="syncSaveBtn" type="button" class="icon-btn" title="Save your settings profile to Desktop/PinoutAI Vault">💾 Save to Vault</button>
+            <button id="syncLoadBtn" type="button" class="icon-btn" title="Restore saved profile from Desktop/PinoutAI Vault">📂 Load Vault</button>
+            <button id="exportSettingsBtn" type="button" class="icon-btn" title="Download JSON backup">⬇️ Export</button>
+            <button id="importSettingsBtn" type="button" class="icon-btn" title="Restore from JSON file">⬆️ Import</button>
+            <button id="exportStandaloneBtn" type="button" class="icon-btn" title="Export full on-device IndexedDB bundle (chats + bookmarks + garage)">📦 Local Bundle</button>
+            <button id="openWizardBtn" type="button" class="icon-btn" title="Open 3-step Setup Wizard">✨ Setup Wizard</button>
+            <input id="importSettingsInput" type="file" accept="application/json,.json" style="display:none;" />
+          </div>
+          <button id="resetSettingsBtn" type="button" class="icon-btn danger-btn">↺ Reset All Settings to Defaults</button>
+        </div>
+
+        <!-- TAB 4: OBD & CAR -->
+        <div class="stab-panel" data-panel="obd">
+          <div class="obd-tuner-card">
+            <div class="obd-tuner-head">
+              <span>⚡ OBD Polling Speed &amp; PID Tuner</span>
+              <span id="obdTunerLiveStats" class="obd-tuner-stats">Standby</span>
+            </div>
+            <div class="obd-preset-grid">
+              <button id="obdPresetAuto" type="button" class="obd-preset-btn" title="Let the app choose what to read and how often">✨ Automatic</button>
+              <button id="obdPresetTrack" type="button" class="obd-preset-btn" title="Focused cockpit PIDs, 100ms UI, ATAT2, Fast-Frame ON">🔥 Track</button>
+              <button id="obdPresetFast" type="button" class="obd-preset-btn" title="Tiered PIDs, 250ms UI, ATAT2, Fast-Frame ON">🚗 Fast</button>
+              <button id="obdPresetSafe" type="button" class="obd-preset-btn" title="350ms UI, ATAT1, Fast-Frame OFF (picky pre-2004 ECUs)">🛡️ Safe</button>
+              <button id="obdPresetEco" type="button" class="obd-preset-btn" title="1000ms UI, low battery draw">🔋 Eco</button>
+            </div>
+            <div class="obd-tuner-grid">
+              <label class="field" style="margin:0;">
+                UI Refresh Rate
+                <select id="obdUiRefreshSelect">
+                  <option value="100">100ms (10 Hz · Max)</option>
+                  <option value="200">200ms (5 Hz · Fast)</option>
+                  <option value="250" selected>250ms (4 Hz · Default)</option>
+                  <option value="500">500ms (2 Hz · Balanced)</option>
+                  <option value="1000">1.0s (1 Hz · Eco)</option>
+                  <option value="2000">2.0s (0.5 Hz · Low)</option>
+                </select>
+              </label>
+              <label class="field" style="margin:0;">
+                ELM Adaptive Timing
+                <select id="obdAdaptiveTimingSelect">
+                  <option value="2" selected>ATAT2 · Aggressive (Fast)</option>
+                  <option value="1">ATAT1 · Auto (Standard)</option>
+                  <option value="0">ATAT0 · Off (Fixed)</option>
+                </select>
+              </label>
+            </div>
+            <label class="field" style="margin:6px 0 4px;">
+              OBD Protocol Override
+              <select id="obdProtocolOverrideSelect">
+                <option value="0">Auto-Detect (ATSP0 · Recommended)</option>
+                <option value="6">CAN 11-bit 500 kbps (ISO 15765-4 · 2008+)</option>
+                <option value="7">CAN 29-bit 500 kbps (Honda / Chrysler)</option>
+                <option value="8">CAN 11-bit 250 kbps</option>
+                <option value="9">CAN 29-bit 250 kbps</option>
+                <option value="1">SAE J1850 PWM (Ford / Lincoln 1996–2005)</option>
+                <option value="2">SAE J1850 VPW (GM / Chrysler pre-2007)</option>
+                <option value="3">ISO 9141-2 (Asian / Euro pre-2008)</option>
+                <option value="4">ISO 14230-4 KWP2000 (5-baud)</option>
+                <option value="5">ISO 14230-4 KWP2000 (Fast init)</option>
+              </select>
+            </label>
+            <label class="row-check">
+              <span>Focused Polling (poll ONLY active Cockpit gauges for max Hz)</span>
+              <input id="obdFocusedCheck" type="checkbox" />
+            </label>
+            <label class="row-check">
+              <span>ELM327 Fast-Frame Hint (01xx1 · 2–3× faster response)</span>
+              <input id="obdFastFrameCheck" type="checkbox" checked />
+            </label>
+            <label class="row-check">
+              <span>Direct Local Phone Bridge Fast-Path (&lt;5ms in APK)</span>
+              <input id="obdDirectLocalCheck" type="checkbox" checked />
+            </label>
+            <details class="obd-pid-details">
+              <summary>🎛️ Per-PID Refresh Rates &amp; Enable/Disable</summary>
+              <div class="obd-pid-bulk-row">
+                <input id="obdPidSearchInput" type="search" placeholder="Search PIDs (rpm, coolant, trim…)" autocomplete="off" />
+                <select id="obdBulkRateSelect" title="Bulk rate for all enabled PIDs">
+                  <option value="100">100ms</option>
+                  <option value="250" selected>250ms</option>
+                  <option value="500">500ms</option>
+                  <option value="1000">1.0s</option>
+                  <option value="2500">2.5s</option>
+                </select>
+                <button id="obdBulkApplyBtn" type="button" class="icon-btn">Apply All</button>
+              </div>
+              <div id="obdPidRateList" class="obd-pid-rate-list"></div>
+            </details>
+          </div>
+
+          <label class="row-check">
+            <span>OBD Proactive Voice Alerts</span>
+            <input id="obdAlertsCheck" type="checkbox" checked />
+          </label>
+          <label class="row-check">
+            <span>Auto-Log Drives &amp; Maintenance Summary to Vault</span>
+            <input id="autoLogDrivesCheck" type="checkbox" checked />
+          </label>
+          <div class="garage-card">
+            <div class="clone-head">🚘 Saved Vehicle Garage (active car for pre-2005 / no-VIN)</div>
+            <div id="garageList" class="garage-list"></div>
+            <div class="garage-add-grid">
+              <input id="garageYear" type="number" placeholder="Year" min="1996" max="2030" />
+              <input id="garageMake" type="text" placeholder="Make (Lincoln)" />
+              <input id="garageModel" type="text" placeholder="Model (Town Car)" />
+              <input id="garageEngine" type="text" placeholder="Eng (4.6)" />
+            </div>
+            <button id="garageAddBtn" type="button" class="icon-btn" style="width:100%;margin-top:6px;">+ Save &amp; Activate Vehicle</button>
+          </div>
+          <label class="field">
+            Units
+            <select id="obdUnitsSelect">
+              <option value="imperial">Imperial (°F · mph · psi · MPG)</option>
+              <option value="metric">Metric (°C · km/h · bar · L/100km)</option>
+            </select>
+          </label>
+          <label class="field">
+            Coolant Alert Temp: <span id="coolantAlertVal">230°F</span>
+            <input id="coolantAlertRange" type="range" min="195" max="245" step="5" value="230" />
+          </label>
+          <label class="field">
+            Oil Temp Alert: <span id="oilAlertVal">260°F</span>
+            <input id="oilAlertRange" type="range" min="220" max="280" step="5" value="260" />
+          </label>
+          <label class="field">
+            Low Voltage Alert (engine running): <span id="voltAlertVal">12.0V</span>
+            <input id="voltAlertRange" type="range" min="11.2" max="12.8" step="0.1" value="12.0" />
+          </label>
+          <label class="field">
+            RPM Redline Alert: <span id="shiftRpmVal">5500</span>
+            <input id="shiftRpmRange" type="range" min="3500" max="7500" step="250" value="5500" />
+          </label>
+          <label class="row-check">
+            <span>Show Live MPG Bar &amp; Sparklines in HUD</span>
+            <input id="hudFxCheck" type="checkbox" checked />
+          </label>
+          <div class="field">
+            <span>Driving HUD Tiles (pick up to 4)</span>
+            <div id="hudTilePicker" class="hud-picker-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="closeSettingsBtn" type="button" class="icon-btn obd-act-accent">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="obdModal" class="modal-backdrop">
+    <div class="modal obd-modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="obdModalTitle">OBD Live Graphs</h3>
+          <div id="obdModalSub" class="obd-modal-sub">Connecting to vehicle…</div>
+        </div>
+        <button id="closeObdModalBtn" class="icon-btn" title="Close Graphs">✕</button>
+      </div>
+      <div class="obd-controls-row">
+        <div id="obdRangeBar" class="obd-range-bar">
+          <button type="button" class="obd-range-btn" data-mins="5">5m</button>
+          <button type="button" class="obd-range-btn active" data-mins="15">15m</button>
+          <button type="button" class="obd-range-btn" data-mins="30">30m</button>
+          <button type="button" class="obd-range-btn" data-mins="0">Drive</button>
+        </div>
+        <div class="obd-action-bar">
+          <button id="obdGaugeModeBtn" type="button" class="icon-btn" title="Switch between Radial Analog Gauges and Trend Graphs">🎛️ Gauges</button>
+          <button id="obdPauseBtn" type="button" class="icon-btn" title="Pause/resume live graph scrolling">⏸ Pause</button>
+          <button id="obdLibraryBtn" type="button" class="icon-btn" title="Open Check Engine Code Library &amp; Stat Glossary">📚 Library</button>
+          <button id="obdAddPidBtn" type="button" class="icon-btn" title="Plot a maker-specific sensor">+ Sensor</button>
+          <button id="obdAskGraphBtn" type="button" class="icon-btn obd-act-accent" title="Ask PinoutAI to interpret these live trends">💬 Ask</button>
+          <button id="obdInspectBtn" type="button" class="icon-btn obd-act-warn" title="Run full pre-purchase / health inspection on this vehicle">🔍 Inspect</button>
+          <button id="obdShareReportBtn" type="button" class="icon-btn" title="Generate & share mechanic report card">📄 Share</button>
+          <button id="obdExportBtn" type="button" class="icon-btn" title="Export drive CSV + Markdown summary to PinoutAI Vault">💾 CSV</button>
+        </div>
+      </div>
+      <div id="obdDtcBox" class="obd-dtc-box"></div>
+      <div id="obdHealthBars" class="obd-health-bars" style="display:none;"></div>
+      <div id="obdQuickChips" class="obd-quick-chips"></div>
+      <div id="obdRadialGrid" class="obd-radial-grid" style="display:none;"></div>
+      <div id="obdChartsGrid" class="obd-charts-grid"></div>
+      <div id="obdHiddenBar" class="obd-hidden-bar" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div id="modelModal" class="modal-backdrop">
+    <div class="modal model-modal">
+      <div class="modal-head">
+        <h3>Select Model</h3>
+        <button id="closeModelModalBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <div id="modelList" class="model-list"></div>
+      <div class="modal-footer">
+        <button id="refreshModelsBtn" type="button" class="icon-btn">↻ Refresh Status</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="healthModal" class="modal-backdrop">
+    <div class="modal health-modal">
+      <div class="modal-head">
+        <h3>System Health</h3>
+        <button id="closeHealthBtn" class="icon-btn">✕</button>
+      </div>
+      <div id="healthList" class="health-list"></div>
+      <div class="modal-footer">
+        <button id="refreshHealthBtn" type="button" class="icon-btn">↻ Refresh</button>
+        <button id="reconnectWsBtn" type="button" class="icon-btn obd-act-accent">⚡ Reconnect</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="voiceModal" class="modal-backdrop">
+    <div class="modal voice-modal">
+      <div class="modal-head">
+        <h3>Select Voice</h3>
+        <button id="closeVoiceModalBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <input id="voiceSearchInput" class="history-search" type="search" placeholder="Search 63+ voices (Trump, Homer, Rogan, Jarvis…)" autocomplete="off" />
+      <div id="voicePickerList" class="voice-picker-list"></div>
+    </div>
+  </div>
+
+  <div id="brandPidModal" class="modal-backdrop">
+    <div class="modal voice-modal">
+      <div class="modal-head">
+        <h3>+ Plot PinOut Brand Sensor</h3>
+        <button id="closeBrandPidModalBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <div id="brandPidSub" class="history-note">Loading vehicle brand signals…</div>
+      <input id="brandPidSearch" class="history-search" type="search" placeholder="Filter sensors (AC pressure, trans temp, tire…)" autocomplete="off" />
+      <div id="brandPidList" class="voice-picker-list"></div>
+    </div>
+  </div>
+
+  <div id="wizardModal" class="modal-backdrop">
+    <div class="modal wizard-modal">
+      <div class="modal-head">
+        <h3>✨ Quick Setup Wizard</h3>
+        <button id="closeWizardBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <div id="wizardSteps" class="wizard-steps">
+        <div class="wiz-step active" data-step="1">
+          <h4>1. Connect Your AI Endpoint</h4>
+          <p class="history-note">Use your local ServerFarm or bring any OpenAI-compatible API key (OpenAI, OpenRouter, Ollama, llama.cpp).</p>
+          <label class="field">Assistant Name <input id="wizAsstName" type="text" value="PinoutAI" /></label>
+          <label class="field">Also answer to these words (comma-separated; add what the mic mishears) <input id="wizWakeExtra" type="text" placeholder="e.g. pinot, pin out" /></label>
+          <label class="field">Your Name <input id="wizUserName" type="text" value="Driver" /></label>
+          <label class="field">Provider Preset
+            <select id="wizProviderPreset">
+              <option value="farm">Local ServerFarm (Current)</option>
+              <option value="openai">OpenAI (https://api.openai.com/v1)</option>
+              <option value="openrouter">OpenRouter (https://openrouter.ai/api/v1)</option>
+              <option value="ollama">Local Ollama (http://127.0.0.1:11434/v1)</option>
+            </select>
+          </label>
+          <div id="wizByokFields" style="display:none;">
+            <label class="field">API Key <input id="wizApiKey" type="password" placeholder="sk-…" /></label>
+            <label class="field">Model ID <input id="wizModelId" type="text" placeholder="gpt-4o-mini" /></label>
+          </div>
+        </div>
+        <div class="wiz-step" data-step="2">
+          <h4>2. Pick Your Default Voice</h4>
+          <p class="history-note">Choose a studio voice, character voice, or cloned voice. You can switch or clone more anytime.</p>
+          <div class="wiz-voice-grid">
+            <button type="button" class="icon-btn wiz-vbtn" data-voice="bm_george">🇬🇧 George (Default)</button>
+            <button type="button" class="icon-btn wiz-vbtn" data-voice="piper:jarvis">🤖 J.A.R.V.I.S.</button>
+            <button type="button" class="icon-btn wiz-vbtn" data-voice="piper:trump">🎙️ Donald Trump</button>
+            <button type="button" class="icon-btn wiz-vbtn" data-voice="clone:joe_rogan">🎧 Joe Rogan</button>
+            <button type="button" class="icon-btn wiz-vbtn" data-voice="clone:homer">🍩 Homer Simpson</button>
+            <button type="button" class="icon-btn wiz-vbtn" data-voice="clone:morgan_freeman">🎬 Morgan Freeman</button>
+          </div>
+        </div>
+        <div class="wiz-step" data-step="3">
+          <h4>3. Optional Vehicle / OBD-II</h4>
+          <p class="history-note">Plug in any ELM327 / vLinker Bluetooth adapter for live HUD, trend graphs, DTCs, and 28k+ PinOut brand sensors.</p>
+          <div class="garage-add-grid">
+            <input id="wizCarYear" type="number" placeholder="Year" />
+            <input id="wizCarMake" type="text" placeholder="Make" />
+            <input id="wizCarModel" type="text" placeholder="Model" />
+            <input id="wizCarEng" type="text" placeholder="Eng L" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button id="wizBackBtn" type="button" class="icon-btn" style="visibility:hidden;">← Back</button>
+        <button id="wizNextBtn" type="button" class="icon-btn obd-act-accent">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v34: PinOut Stat Info Sheet (Tap any Dial or Tile) -->
+  <div id="pidInfoModal" class="modal-backdrop">
+    <div class="modal pid-info-modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="pidInfoTitle">Engine Coolant Temp</h3>
+          <div id="pidInfoCode" class="obd-modal-sub">PID 0105</div>
+        </div>
+        <button id="closePidInfoBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <div class="pid-info-body">
+        <div class="pid-info-live-row">
+          <div id="pidInfoLiveVal" class="pid-info-live-val">--</div>
+          <div id="pidInfoTooltip" class="pid-info-tooltip"></div>
+        </div>
+        <div class="pid-info-section">
+          <div class="pid-info-sec-lbl">What It Measures</div>
+          <div id="pidInfoDesc" class="pid-info-text"></div>
+        </div>
+        <div class="pid-info-section range">
+          <div class="pid-info-sec-lbl">Healthy Operating Range</div>
+          <div id="pidInfoRange" class="pid-info-range"></div>
+        </div>
+        <div class="pid-info-section">
+          <div class="pid-info-sec-lbl">What Abnormal Readings Mean</div>
+          <div id="pidInfoDiag" class="pid-info-text muted"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <button id="pidInfoAskBtn" type="button" class="icon-btn obd-act-accent" style="flex:1;">💬 Ask PinoutAI</button>
+        <button id="pidInfoLibBtn" type="button" class="icon-btn">📚 Glossary</button>
+        <button id="pidInfoRemoveBtn" type="button" class="icon-btn danger-btn">🗑️ Remove</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v34: Add / Customize Cockpit Gauges Modal -->
+  <div id="addGaugeModal" class="modal-backdrop">
+    <div class="modal add-gauge-modal">
+      <div class="modal-head">
+        <div>
+          <h3>Customize Cockpit Gauges</h3>
+          <div class="obd-modal-sub">Add up to 12 dials/tiles · Long-hold any gauge to drag &amp; reorder</div>
+        </div>
+        <button id="closeAddGaugeBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <input id="addGaugeSearch" class="history-search" type="search" placeholder="Search stats (RPM, fuel trim, oil, boost, MAF…)" autocomplete="off" />
+      <div id="addGaugeList" class="add-gauge-list"></div>
+      <div class="modal-footer">
+        <button id="doneAddGaugeBtn" type="button" class="icon-btn obd-act-accent">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v34: Check Engine Code (DTC) Library & PinOut Stat Glossary Modal -->
+  <div id="libraryModal" class="modal-backdrop">
+    <div class="modal library-modal">
+      <div class="modal-head">
+        <div>
+          <h3>📚 Check Engine &amp; Stat Library</h3>
+          <div id="librarySub" class="obd-modal-sub">18,677 DTC codes + PinOut OBD reference guide</div>
+        </div>
+        <button id="closeLibraryBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <div id="libraryTabBar" class="history-tabs">
+        <button type="button" class="htab-btn active" data-ltab="dtcs">🚨 Check Engine Codes</button>
+        <button type="button" class="htab-btn" data-ltab="glossary">📖 Stat Glossary</button>
+      </div>
+      <div id="libDtcPane" class="lib-pane active">
+        <div id="libActiveDtcBox" class="lib-active-dtcs" style="display:none;"></div>
+        <input id="libDtcSearch" class="history-search" type="search" placeholder="Search code or symptom (P0128, thermostat, misfire, lean…)" autocomplete="off" />
+        <div id="libPrefixBar" class="lib-prefix-bar">
+          <button type="button" class="lib-pref-btn active" data-pref="">All</button>
+          <button type="button" class="lib-pref-btn" data-pref="P">P · Engine</button>
+          <button type="button" class="lib-pref-btn" data-pref="C">C · Chassis</button>
+          <button type="button" class="lib-pref-btn" data-pref="B">B · Body</button>
+          <button type="button" class="lib-pref-btn" data-pref="U">U · Network</button>
+        </div>
+        <div id="libDtcList" class="lib-list"></div>
+      </div>
+      <div id="libGlossaryPane" class="lib-pane" style="display:none;">
+        <input id="libGlossarySearch" class="history-search" type="search" placeholder="Search OBD stats (fuel trim, coolant, MAP, voltage…)" autocomplete="off" />
+        <div id="libGlossaryList" class="lib-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="floatingCallBar" class="floating-call-bar" style="display:none;">
+    <span class="fc-dot"></span>
+    <span id="floatingCallText" class="fc-text">Live · Listening</span>
+    <button id="floatingMuteBtn" type="button" class="icon-btn">🔇 Mute</button>
+    <button id="floatingStopBtn" type="button" class="icon-btn">⏹ Stop</button>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <div id="photoLightbox" class="lightbox-backdrop">
+    <img id="photoLightboxImg" class="lightbox-img" alt="Zoomed photo" />
+  </div>
+
+  <script src="./static/vendor/maplibre-gl.js"></script>
+  <script>if (!window.PinoutNative && window.MauriceNative) window.PinoutNative = window.MauriceNative;</script>
+  <script src="./static/bundled.js"></script>
+  <script src="./static/local-home.js?v=2"></script>
+  <script src="./static/setup-check.js?v=3"></script>
+  <script src="./static/security-panel.js?v=3"></script>
+  <script src="./static/onboarding.js?v=1"></script>
+  <script src="./static/report-reply.js?v=1"></script>
+  <script src="./static/agent-core.js?v=3"></script>
+  <script src="./static/app.js?v=71"></script>
+  <script>renderSetupChecklist(document.getElementById("setupList")); renderSecurityPanel(document.getElementById("secList")); PinoutOnboarding.run(null);</script>
+  <script src="./static/car-decode.js?v=2"></script>
+  <script src="./static/local-agent.js?v=1"></script>
+  <script src="./static/car-local.js?v=1"></script>
+  <script src="./static/car.js?v=12"></script>
+  <script src="./static/car-more.js?v=9"></script>
+  <script src="./static/car-gauges.js?v=2"></script>
+  <script src="./static/car-pro.js?v=4"></script>
+  <script src="./static/car-active.js?v=2"></script>
+  <script src="./static/car-health.js?v=1"></script>
+  <script src="./static/car-extra.js?v=1"></script>
+  </body>
+</html>
